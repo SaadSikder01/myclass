@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — MyClassroom Sites</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0d1117;--panel:#161b22;--panel2:#1c232d;--border:#2a323d;
+    --text:#e6edf3;--muted:#8b949e;--accent:#7c3aed;--green:#22c55e;
+    --red:#ef4444;--amber:#f59e0b;
+  }
+  html,body{min-height:100%}
+  body{background:var(--bg);color:var(--text);
+    font-family:'Segoe UI',system-ui,-apple-system,'Noto Sans Bengali',sans-serif;
+    padding-bottom:40px;}
+  
+  .header{position:sticky;top:0;z-index:100;display:flex;align-items:center;gap:10px;
+    padding:12px 16px;background:rgba(22,27,34,.95);backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);flex-wrap:wrap;}
+  .header h1{font-size:16px;font-weight:900;margin-right:auto;
+    display:flex;align-items:center;gap:8px;}
+  .header h1 span{color:var(--accent)}
+  .header .user{display:flex;align-items:center;gap:8px;padding:6px 10px;
+    background:var(--panel2);border:1px solid var(--border);border-radius:9px;
+    font-size:12px;max-width:180px;overflow:hidden;}
+  .header .user span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .header .user .dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 8px var(--green);flex-shrink:0}
+  
+  .btn{border:1px solid var(--border);background:var(--panel2);color:var(--text);
+    padding:8px 14px;border-radius:9px;font-size:13px;font-weight:700;
+    cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+    transition:.15s;font-family:inherit;white-space:nowrap;}
+  .btn:hover{background:#232c38}
+  .btn:active{transform:scale(.96)}
+  .btn.primary{background:linear-gradient(135deg,#7c3aed,#4f46e5);
+    border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(124,58,237,.35);}
+  .btn.danger{background:#7f1d1d;border-color:#991b1b;color:#fca5a5;}
+  .btn.ghost{background:transparent;}
+  .btn.icon{padding:8px;width:36px;justify-content:center}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  
+  .container{max-width:1400px;margin:0 auto;padding:20px 16px}
+  
+  .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .login-card{width:min(400px,100%);background:var(--panel);border:1px solid var(--border);
+    border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.5);}
+  .login-card h2{font-size:20px;font-weight:900;margin-bottom:6px}
+  .login-card .sub{font-size:12.5px;color:var(--muted);margin-bottom:20px;line-height:1.5}
+  .login-card input{width:100%;padding:12px 14px;margin-bottom:10px;
+    background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;font-size:14px;outline:none;font-family:inherit;}
+  .login-card input:focus{border-color:var(--accent)}
+  .login-card .err{background:rgba(127,29,29,.4);border:1px solid rgba(239,68,68,.3);
+    color:#fca5a5;padding:10px 12px;border-radius:10px;font-size:12px;
+    margin-bottom:10px;display:none}
+  .login-card .err.show{display:block}
+  
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+    gap:12px;margin-bottom:20px;}
+  .stat{background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;padding:16px;position:relative;overflow:hidden;}
+  .stat::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;}
+  .stat.s-total::before{background:linear-gradient(90deg,#7c3aed,#4f46e5)}
+  .stat.s-pub::before{background:linear-gradient(90deg,#22c55e,#16a34a)}
+  .stat.s-unp::before{background:linear-gradient(90deg,#f59e0b,#d97706)}
+  .stat.s-new::before{background:linear-gradient(90deg,#ef4444,#f43f5e)}
+  .stat .lbl{font-size:11px;font-weight:800;letter-spacing:.5px;
+    text-transform:uppercase;color:var(--muted);margin-bottom:6px;
+    display:flex;align-items:center;gap:6px;}
+  .stat .num{font-size:26px;font-weight:900;line-height:1;}
+  .stat .sub{font-size:11px;color:var(--muted);margin-top:6px}
+  
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center;}
+  .search{flex:1;min-width:200px;position:relative}
+  .search input{width:100%;padding:11px 14px 11px 38px;background:var(--panel);
+    border:1px solid var(--border);color:var(--text);border-radius:10px;
+    font-size:13.5px;outline:none;font-family:inherit;}
+  .search input:focus{border-color:var(--accent)}
+  .search::before{content:'🔍';position:absolute;left:13px;top:50%;
+    transform:translateY(-50%);font-size:13px;opacity:.6;pointer-events:none}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:8px 14px;border:1px solid var(--border);background:var(--panel);
+    color:var(--muted);border-radius:20px;font-size:12px;font-weight:700;
+    cursor:pointer;font-family:inherit;transition:.15s;}
+  .chip.active{background:var(--accent);color:#fff;border-color:transparent;}
+  
+  .table-wrap{background:var(--panel);border:1px solid var(--border);
+    border-radius:12px;overflow:hidden;}
+  .table-wrap table{width:100%;border-collapse:collapse;font-size:13px;}
+  .table-wrap thead{background:var(--panel2);}
+  .table-wrap th{text-align:left;padding:12px 14px;font-size:11px;
+    font-weight:800;letter-spacing:.4px;color:var(--muted);
+    text-transform:uppercase;border-bottom:1px solid var(--border);}
+  .table-wrap td{padding:12px 14px;border-bottom:1px solid var(--border);}
+  .table-wrap tr:last-child td{border-bottom:none}
+  .table-wrap tbody tr:hover{background:rgba(124,58,237,.05)}
+  .site-url{font-family:ui-monospace,monospace;font-size:12.5px;
+    color:var(--accent);font-weight:700;}
+  .user-info{display:flex;flex-direction:column;gap:2px}
+  .user-name{font-weight:700;font-size:13px}
+  .user-email{font-size:11.5px;color:var(--muted);word-break:break-all;}
+  .badge{display:inline-flex;align-items:center;gap:4px;
+    padding:3px 9px;border-radius:20px;font-size:10.5px;font-weight:900;
+    letter-spacing:.3px;text-transform:uppercase;}
+  .badge.pub{background:rgba(34,197,94,.15);color:#86efac;
+    border:1px solid rgba(34,197,94,.3)}
+  .badge.unpub{background:rgba(245,158,11,.15);color:#fbbf24;
+    border:1px solid rgba(245,158,11,.3)}
+  .badge.new{background:rgba(239,68,68,.15);color:#fca5a5;
+    border:1px solid rgba(239,68,68,.3);animation:pulseNew 2s ease-in-out infinite}
+  @keyframes pulseNew{0%,100%{opacity:1}50%{opacity:.55}}
+  .date-cell{font-size:12px;color:var(--muted);white-space:nowrap}
+  .actions-cell{display:flex;gap:4px;justify-content:flex-end}
+  .actions-cell .btn{padding:6px 8px;font-size:12px;}
+  
+  .empty{text-align:center;padding:60px 20px;color:var(--muted);}
+  .empty .ico{font-size:48px;display:block;margin-bottom:12px;opacity:.4}
+  .empty h3{font-size:15px;font-weight:700;color:var(--text);margin-bottom:6px}
+  
+  .modal{position:fixed;inset:0;z-index:900;background:rgba(5,8,15,.85);
+    backdrop-filter:blur(10px);display:none;align-items:flex-start;
+    justify-content:center;padding:20px;overflow-y:auto;}
+  .modal.open{display:flex}
+  .modal-panel{width:min(720px,100%);background:var(--panel);
+    border:1px solid rgba(124,58,237,.35);border-radius:18px;
+    box-shadow:0 30px 80px rgba(0,0,0,.7);overflow:hidden;
+    margin:auto;max-height:calc(100vh - 40px);
+    display:flex;flex-direction:column;}
+  .modal-head{padding:20px 22px;background:linear-gradient(135deg,#1a2030,#141922);
+    border-bottom:1px solid rgba(124,58,237,.25);
+    display:flex;align-items:flex-start;gap:14px;position:relative;}
+  .modal-head h2{font-size:17px;font-weight:900;margin-bottom:4px}
+  .modal-head .url{font-family:ui-monospace,monospace;font-size:13px;
+    color:#a78bfa;font-weight:700}
+  .modal-head .close{position:absolute;top:16px;right:16px;
+    width:32px;height:32px;border-radius:9px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+    color:var(--text);cursor:pointer;font-size:14px;display:grid;place-items:center;
+    font-family:inherit;}
+  .modal-body{flex:1;overflow-y:auto;padding:20px 22px}
+  .detail-row{display:flex;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+  .detail-row:last-child{border:none}
+  .detail-row .k{flex:0 0 140px;font-size:12px;font-weight:700;
+    color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+  .detail-row .v{flex:1;font-size:13px;word-break:break-all}
+  .detail-row .v code{font-family:ui-monospace,monospace;
+    background:var(--panel2);padding:2px 8px;border-radius:5px;
+    font-size:12px;color:#a78bfa}
+  
+  #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,80px);
+    background:#1f2937;color:#fff;padding:11px 18px;border-radius:10px;
+    font-size:13px;font-weight:600;z-index:1200;opacity:0;transition:.3s;
+    pointer-events:none;border:1px solid #374151;max-width:90vw;text-align:center;}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  
+  .loading{display:flex;flex-direction:column;align-items:center;
+    justify-content:center;padding:60px 20px;gap:12px;color:var(--muted);}
+  .spinner{width:36px;height:36px;border:3px solid var(--panel2);
+    border-top-color:var(--accent);border-radius:50%;
+    animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  
+  .denied-card{width:min(440px,100%);background:var(--panel);
+    border:1px solid rgba(239,68,68,.35);border-radius:16px;padding:28px;
+    box-shadow:0 20px 50px rgba(0,0,0,.5);text-align:center;}
+  .denied-card .ico{font-size:48px;margin-bottom:12px;display:block}
+  .denied-card h2{font-size:20px;font-weight:900;margin-bottom:8px;color:#fca5a5}
+  .denied-card p{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:16px}
+  .denied-card code{background:var(--panel2);padding:2px 8px;
+    border-radius:5px;color:#a78bfa;font-family:ui-monospace,monospace;font-size:12px}
+  
+  @media (max-width:820px){
+    .header{padding:10px 12px}
+    .header h1{font-size:14px}
+    .header h1 .mobile-hide{display:none}
+    .container{padding:14px 10px}
+    .table-wrap thead{display:none}
+    .table-wrap,.table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:100%}
+    .table-wrap tr{padding:12px 14px;border-bottom:1px solid var(--border);}
+    .table-wrap td{padding:4px 0;border:none;}
+    .table-wrap td[data-label]::before{content:attr(data-label)': ';
+      color:var(--muted);font-size:10.5px;font-weight:800;
+      text-transform:uppercase;letter-spacing:.3px;margin-right:6px;}
+    .actions-cell{justify-content:flex-start;margin-top:8px!important}
+    .stat .num{font-size:22px}
+    .login-card{padding:22px}
+    .modal{padding:0;align-items:flex-end}
+    .modal-panel{border-radius:18px 18px 0 0;max-height:92vh}
+    .detail-row{flex-direction:column;gap:4px}
+    .detail-row .k{flex:none}
+  }
+</style>
+</head>
+<body>
+
+<div id="loginView" style="display:none">
+  <div class="login-wrap">
+    <div class="login-card">
+      <h2>🔐 Admin Login</h2>
+      <p class="sub">শুধু admin account দিয়ে access করা যাবে।</p>
+      <button class="btn primary" id="ssoBtn" style="width:100%;justify-content:center;background:linear-gradient(135deg,#25D366,#128C7E);margin-bottom:12px;padding:12px">
+        🔐 Login with MyClassroom
+      </button>
+      <div style="text-align:center;font-size:11px;color:#64748b;margin:12px 0">অথবা</div>
+      <input type="email" id="emailIn" placeholder="Admin email" autocomplete="email">
+      <input type="password" id="passIn" placeholder="Password" autocomplete="current-password">
+      <div class="err" id="authErr"></div>
+      <button class="btn primary" id="loginBtn" style="width:100%;justify-content:center;padding:12px">লগইন</button>
+    </div>
+  </div>
+</div>
+
+<div id="deniedView" style="display:none">
+  <div class="login-wrap">
+    <div class="denied-card">
+      <span class="ico">🚫</span>
+      <h2>Access Denied</h2>
+      <p>তুমি logged in আছো <code id="deniedEmail">—</code> দিয়ে, কিন্তু এই account admin list-এ নেই।</p>
+      <button class="btn" id="deniedLogout" style="width:100%;justify-content:center">🚪 Logout</button>
+    </div>
+  </div>
+</div>
+
+<div id="dashView" style="display:none">
+  <div class="header">
+    <h1>⚡ Admin Panel<span class="mobile-hide"> — Sites</span></h1>
+    <div class="user"><span class="dot"></span><span id="adminName">admin</span></div>
+    <button class="btn icon ghost" id="refreshBtn" title="Refresh">🔄</button>
+    <button class="btn ghost" id="logoutBtn">Logout</button>
+  </div>
+  <div class="container">
+    <div class="stats">
+      <div class="stat s-total">
+        <div class="lbl">📊 মোট Sites</div>
+        <div class="num" id="statTotal">0</div>
+        <div class="sub">সব user</div>
+      </div>
+      <div class="stat s-pub">
+        <div class="lbl">✅ Published</div>
+        <div class="num" id="statPub">0</div>
+        <div class="sub">live আছেন</div>
+      </div>
+      <div class="stat s-unp">
+        <div class="lbl">⏳ Unpublished</div>
+        <div class="num" id="statUnp">0</div>
+        <div class="sub">draft mode</div>
+      </div>
+      <div class="stat s-new">
+        <div class="lbl">🆕 নতুন (২৪ঘ)</div>
+        <div class="num" id="statNew">0</div>
+        <div class="sub">গত ২৪ ঘণ্টায়</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="search"><input type="text" id="searchIn" placeholder="Username, email, বা নাম দিয়ে খোঁজো..."></div>
+      <div class="chips" id="filterChips">
+        <button class="chip active" data-filter="all">সব</button>
+        <button class="chip" data-filter="published">✅ Published</button>
+        <button class="chip" data-filter="unpublished">⏳ Draft</button>
+        <button class="chip" data-filter="new">🆕 নতুন</button>
+      </div>
+    </div>
+    <div id="loadingState" class="loading">
+      <div class="spinner"></div><div>লোড হচ্ছে...</div>
+    </div>
+    <div id="tableContainer" style="display:none">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Subdomain</th><th>User</th><th>Status</th><th>Created</th>
+              <th style="text-align:right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sitesBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="emptyState" class="empty" style="display:none">
+      <span class="ico">📭</span><h3>কোনো site পাওয়া যায়নি</h3>
+      <p>Filter বা search এডিট করে দেখো</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="detailModal">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <div style="flex:1;min-width:0">
+        <h2 id="detailTitle">—</h2>
+        <div class="url" id="detailUrl">—</div>
+      </div>
+      <button class="close" id="detailClose">✕</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+const SB_URL = 'https://bytnxoltodeckrmwobgc.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ5dG54b2x0b2RlY2tybXdvYmdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyNjgwNDYsImV4cCI6MjA5NDg0NDA0Nn0.14nw0jHluWSlQTbrguKpHsXwmDjnirUktpJ_RCE9iHs';
+const sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+const SSO_AUTHORIZE_URL = 'https://mycls.top/myclassroom.html';
+const SSO_EXCHANGE_URL = SB_URL + '/functions/v1/sso-exchange';
+const getRedirectUri = () => window.location.origin + window.location.pathname;
+
+const $ = id => document.getElementById(id);
+let allSites = [], currentFilter = 'all', currentSearch = '', currentUser = null;
+
+let toastTimer;
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2400);
+}
+
+function showView(v) {
+  $('loginView').style.display  = v === 'login'  ? 'block' : 'none';
+  $('deniedView').style.display = v === 'denied' ? 'block' : 'none';
+  $('dashView').style.display   = v === 'dash'   ? 'block' : 'none';
+}
+
+$('ssoBtn').addEventListener('click', () => {
+  const state = crypto.randomUUID();
+  sessionStorage.setItem('__sso_state', state);
+  window.location.href = SSO_AUTHORIZE_URL + '?sso_authorize=1&redirect_uri=' +
+    encodeURIComponent(getRedirectUri()) + '&state=' + state;
+});
+
+(async function handleSsoCallback() {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('code'), state = params.get('state');
+  if (!code || !state) return;
+  window.history.replaceState({}, '', window.location.pathname);
+  const saved = sessionStorage.getItem('__sso_state');
+  sessionStorage.removeItem('__sso_state');
+  if (!saved || saved !== state) { toast('❌ SSO state mismatch'); return; }
+  toast('🔐 Logging in...');
+  try {
+    const res = await fetch(SSO_EXCHANGE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json', 'apikey':SB_KEY, 'Authorization':'Bearer '+SB_KEY },
+      body: JSON.stringify({ code, state, redirect_uri: getRedirectUri() }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { toast('❌ SSO failed: ' + (data.error || 'unknown')); return; }
+    const { error } = await sb.auth.verifyOtp({ type:'magiclink', token_hash: data.token_hash });
+    if (error) { toast('❌ Login failed: ' + error.message); return; }
+    toast('✅ Logged in!');
+  } catch (e) { toast('❌ ' + e.message); }
+})();
+
+$('loginBtn').addEventListener('click', async () => {
+  const email = $('emailIn').value.trim();
+  const pw = $('passIn').value;
+  if (!email || pw.length < 6) {
+    $('authErr').textContent = 'Email ও password (6+) দিন';
+    $('authErr').classList.add('show'); return;
+  }
+  $('loginBtn').disabled = true; $('loginBtn').textContent = 'লগইন হচ্ছে...';
+  const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+  $('loginBtn').disabled = false; $('loginBtn').textContent = 'লগইন';
+  if (error) { $('authErr').textContent = error.message; $('authErr').classList.add('show'); return; }
+  toast('✅ লগইন সফল');
+});
+
+async function doLogout() {
+  if (!confirm('লগআউট করবে?')) return;
+  await sb.auth.signOut();
+  currentUser = null; allSites = [];
+  showView('login');
+}
+$('logoutBtn').addEventListener('click', doLogout);
+$('deniedLogout').addEventListener('click', doLogout);
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { showView('login'); return; }
+  currentUser = session.user;
+  let isAdmin = false;
+  try {
+    const { data, error } = await sb.rpc('is_admin');
+    if (error) throw error;
+    isAdmin = !!data;
+  } catch (e) { console.warn('is_admin failed:', e); }
+  if (!isAdmin) {
+    $('deniedEmail').textContent = currentUser.email || 'unknown';
+    showView('denied'); return;
+  }
+  $('adminName').textContent = currentUser.user_metadata?.name || currentUser.email || 'admin';
+  showView('dash');
+  await loadSites();
+}
+
+async function loadSites() {
+  $('loadingState').style.display = 'flex';
+  $('tableContainer').style.display = 'none';
+  $('emptyState').style.display = 'none';
+  try {
+    const { data, error } = await sb.rpc('admin_list_sites');
+    if (error) throw error;
+    allSites = data || [];
+    updateStats();
+    renderTable();
+  } catch (e) {
+    console.error(e);
+    toast('❌ লোড হয়নি: ' + (e.message || 'unknown'));
+    $('loadingState').style.display = 'none';
+    $('emptyState').style.display = 'block';
+  }
+}
+
+function updateStats() {
+  const total = allSites.length;
+  const pub = allSites.filter(s => s.published).length;
+  const dayAgo = Date.now() - 24*60*60*1000;
+  const newCount = allSites.filter(s => s.created_at && new Date(s.created_at).getTime() > dayAgo).length;
+  $('statTotal').textContent = total;
+  $('statPub').textContent = pub;
+  $('statUnp').textContent = total - pub;
+  $('statNew').textContent = newCount;
+}
+
+function isNew(createdAt) {
+  if (!createdAt) return false;
+  return (Date.now() - new Date(createdAt).getTime()) < 24*60*60*1000;
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  const dt = new Date(d);
+  const diff = (Date.now() - dt) / 1000;
+  if (diff < 60) return 'কিছুক্ষণ আগে';
+  if (diff < 3600) return Math.floor(diff/60) + ' মিনিট আগে';
+  if (diff < 86400) return Math.floor(diff/3600) + ' ঘণ্টা আগে';
+  if (diff < 604800) return Math.floor(diff/86400) + ' দিন আগে';
+  return dt.toLocaleDateString('bn-BD', { day:'numeric', month:'short', year:'numeric' });
+}
+
+function formatSize(b) {
+  if (!b) return '0 B';
+  if (b < 1024) return b + ' B';
+  if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+  return (b/(1024*1024)).toFixed(1) + ' MB';
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getFilteredSites() {
+  let list = allSites;
+  if (currentFilter === 'published') list = list.filter(s => s.published);
+  else if (currentFilter === 'unpublished') list = list.filter(s => !s.published);
+  else if (currentFilter === 'new') list = list.filter(s => isNew(s.created_at));
+  if (currentSearch) {
+    const q = currentSearch.toLowerCase();
+    list = list.filter(s =>
+      (s.username || '').toLowerCase().includes(q) ||
+      (s.email || '').toLowerCase().includes(q) ||
+      (s.user_name || '').toLowerCase().includes(q)
+    );
+  }
+  return list;
+}
+
+function renderTable() {
+  $('loadingState').style.display = 'none';
+  const list = getFilteredSites();
+  if (list.length === 0) {
+    $('tableContainer').style.display = 'none';
+    $('emptyState').style.display = 'block';
+    return;
+  }
+  $('tableContainer').style.display = 'block';
+  $('emptyState').style.display = 'none';
+  const body = $('sitesBody');
+  body.innerHTML = '';
+  list.forEach(site => {
+    const tr = document.createElement('tr');
+    const newFlag = isNew(site.created_at);
+    tr.innerHTML =
+      '<td data-label="Subdomain">' +
+        '<div class="site-url">' + escapeHtml(site.username) + '.mycls.top</div>' +
+        (newFlag ? '<span class="badge new" style="margin-top:4px">🆕 NEW</span>' : '') +
+      '</td>' +
+      '<td data-label="User">' +
+        '<div class="user-info">' +
+          '<div class="user-name">' + escapeHtml(site.user_name || '—') + '</div>' +
+          '<div class="user-email">' + escapeHtml(site.email || '—') + '</div>' +
+        '</div>' +
+      '</td>' +
+      '<td data-label="Status">' +
+        '<span class="badge ' + (site.published ? 'pub' : 'unpub') + '">' +
+          (site.published ? '✅ Published' : '⏳ Draft') +
+        '</span>' +
+      '</td>' +
+      '<td data-label="Created" class="date-cell">' + formatDate(site.created_at) + '</td>' +
+      '<td data-label="Actions" class="actions-cell">' +
+        '<button class="btn icon" data-act="visit" title="সাইট দেখো">🌐</button>' +
+        '<button class="btn icon" data-act="detail" title="বিস্তারিত">ℹ️</button>' +
+        (site.published ? '<button class="btn icon danger" data-act="unpublish" title="Unpublish">🚫</button>' : '') +
+        '<button class="btn icon danger" data-act="delete" title="Delete">🗑️</button>' +
+      '</td>';
+    tr.querySelectorAll('[data-act]').forEach(btn => {
+      btn.addEventListener('click', () => handleAction(btn.dataset.act, site));
+    });
+    body.appendChild(tr);
+  });
+}
+
+function handleAction(act, site) {
+  if (act === 'visit') window.open('https://' + site.username + '.mycls.top', '_blank');
+  else if (act === 'detail') showDetail(site);
+  else if (act === 'unpublish') unpublishSite(site);
+  else if (act === 'delete') deleteSite(site);
+}
+
+async function unpublishSite(site) {
+  if (!confirm('"' + site.username + '.mycls.top" unpublish করবে?\n\nসাইট আর live থাকবে না।')) return;
+  const { error } = await sb.from('mycls_sites').update({ published: false }).eq('id', site.id);
+  if (error) { toast('❌ ' + error.message); return; }
+  toast('✅ Unpublish হয়েছে');
+  await loadSites();
+}
+
+async function deleteSite(site) {
+  const typed = prompt('⚠️ সাবধান! "' + site.username + '.mycls.top" পুরোপুরি delete হবে।\n\nConfirm করতে username "' + site.username + '" type করো:');
+  if (typed !== site.username) { toast('❌ Cancel — username মেলেনি'); return; }
+  const { error } = await sb.from('mycls_sites').delete().eq('id', site.id);
+  if (error) { toast('❌ ' + error.message); return; }
+  toast('🗑️ Delete হয়েছে');
+  await loadSites();
+}
+
+function showDetail(site) {
+  $('detailTitle').textContent = site.username + '.mycls.top';
+  $('detailUrl').textContent = 'https://' + site.username + '.mycls.top';
+  const totalSize = (site.html_size||0) + (site.css_size||0) + (site.js_size||0);
+  const badge = site.published
+    ? '<span class="badge pub">✅ Published</span>'
+    : '<span class="badge unpub">⏳ Draft</span>';
+  const newBadge = isNew(site.created_at) ? ' <span class="badge new">🆕 NEW</span>' : '';
+  $('detailBody').innerHTML =
+    '<div class="detail-row"><div class="k">Status</div><div class="v">' + badge + newBadge + '</div></div>' +
+    '<div class="detail-row"><div class="k">Username</div><div class="v"><code>' + escapeHtml(site.username) + '</code></div></div>' +
+    '<div class="detail-row"><div class="k">User name</div><div class="v">' + escapeHtml(site.user_name || '—') + '</div></div>' +
+    '<div class="detail-row"><div class="k">Email</div><div class="v">' + escapeHtml(site.email || '—') + '</div></div>' +
+    '<div class="detail-row"><div class="k">User ID</div><div class="v"><code style="font-size:11px">' + escapeHtml(site.user_id) + '</code></div></div>' +
+    '<div class="detail-row"><div class="k">Site ID</div><div class="v"><code style="font-size:11px">' + escapeHtml(site.id) + '</code></div></div>' +
+    '<div class="detail-row"><div class="k">Created</div><div class="v">' + (site.created_at ? new Date(site.created_at).toLocaleString('bn-BD') : '—') + '</div></div>' +
+    '<div class="detail-row"><div class="k">Last updated</div><div class="v">' + (site.updated_at ? new Date(site.updated_at).toLocaleString('bn-BD') : '—') + '</div></div>' +
+    '<div class="detail-row"><div class="k">Code size</div><div class="v">HTML ' + formatSize(site.html_size) + ' · CSS ' + formatSize(site.css_size) + ' · JS ' + formatSize(site.js_size) + ' · <b>মোট ' + formatSize(totalSize) + '</b></div></div>';
+  $('detailModal').classList.add('open');
+}
+
+$('detailClose').addEventListener('click', () => $('detailModal').classList.remove('open'));
+$('detailModal').addEventListener('click', e => { if (e.target === $('detailModal')) $('detailModal').classList.remove('open'); });
+
+$('searchIn').addEventListener('input', e => {
+  currentSearch = e.target.value.trim();
+  renderTable();
+});
+
+document.querySelectorAll('#filterChips .chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('#filterChips .chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    currentFilter = chip.dataset.filter;
+    renderTable();
+  });
+});
+
+$('refreshBtn').addEventListener('click', async () => {
+  toast('🔄 Refresh হচ্ছে...');
+  await loadSites();
+});
+
+sb.auth.onAuthStateChange((event) => {
+  if (event === 'SIGNED_OUT') { currentUser = null; showView('login'); }
+  else if (event === 'SIGNED_IN') setTimeout(boot, 200);
+});
+
+setInterval(() => {
+  if (currentUser && $('dashView').style.display !== 'none') loadSites().catch(()=>{});
+}, 30000);
+
+boot();
+
+})();
+</script>
+</body>
+</html>
