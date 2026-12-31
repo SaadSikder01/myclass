@@ -197,20 +197,13 @@ async function checkUrlForJoinRequest() {
     }
 }
 async function registerUser() {
-    const name = document.getElementById('signup-name').value.trim();
-    const email = document.getElementById('signup-email').value.trim();
-    const password = document.getElementById('signup-password').value;
-    const confirmPassword = document.getElementById('signup-confirm-password').value;
-    const avatarFile = document.getElementById('signup-avatar').files[0];
-    const about = (document.getElementById('signup-about')?.value || '').trim();
-    const role = (document.getElementById('signup-role')?.value || 'student');
-    const gender = (document.getElementById('signup-gender')?.value || '');
-    const username = (document.getElementById('signup-username')?.value || '').trim().toLowerCase();
-
+    const name = document.getElementById('signup-name').value,
+          email = document.getElementById('signup-email').value,
+          password = document.getElementById('signup-password').value,
+          confirmPassword = document.getElementById('signup-confirm-password').value,
+          avatarFile = document.getElementById('signup-avatar').files[0];
     if (!name || !email || !password) return alert("Please fill all required fields!");
     if (password !== confirmPassword) return alert("Passwords don't match!");
-    if (username && !/^[a-z0-9_]{3,20}$/.test(username)) return alert("Username must be 3–20 chars: a-z, 0-9, _");
-
     let avatarUrl = "https://placehold.co/150";
     if (avatarFile) {
         const filePath = `avatars/${Date.now()}_${avatarFile.name}`;
@@ -218,25 +211,9 @@ async function registerUser() {
         if (uploadErr) return alert(`Image upload failed: ${uploadErr.message}`);
         avatarUrl = supabaseClient.storage.from('classroom_uploads').getPublicUrl(filePath).data.publicUrl;
     }
-
-    const { data: signUpData, error: signUpErr } = await supabaseClient.auth.signUp({
-        email, password,
-        options: { data: { name, avatar_url: avatarUrl, about, role, gender, username } }
-    });
-    if (signUpErr) return alert(signUpErr.message);
-
-    // Save to profiles table (in case trigger didn't capture all fields)
-    try {
-        if (signUpData?.user?.id) {
-            await supabaseClient.from('profiles').upsert({
-                id: signUpData.user.id, name, email, avatar_url: avatarUrl,
-                about, role, gender, username: username || null
-            }, { onConflict: 'id' });
-        }
-    } catch (e) { console.warn("profiles upsert:", e); }
-
-    alert("Signup successful! Please login.");
-    toggleAuthForms(false);
+    const { error: signUpErr } = await supabaseClient.auth.signUp({ email, password, options: { data: { name, avatar_url: avatarUrl } } });
+    if (signUpErr) alert(signUpErr.message);
+    else { alert("Signup successful! Please login."); toggleAuthForms(false); }
 }
 async function loginUser() {
     const emailEl = document.getElementById('login-email'), passEl = document.getElementById('login-password');
@@ -257,7 +234,6 @@ function openProfileSettingsModal() {
     document.getElementById('profile-name-input').value = currentUser.user_metadata.name || "";
     document.getElementById('dark-mode-toggle').checked = document.body.classList.contains('dark-mode');
     toggleProfileModal(true);
-    closeFullProfile();
 }
 function handleDarkModeToggle(checkbox) {
     if (checkbox.checked) { document.body.classList.add('dark-mode'); localStorage.setItem('darkMode', 'enabled'); }
@@ -455,7 +431,7 @@ async function searchGroup() {
 async function sendJoinRequest(groupId) {
     const { error } = await supabaseClient.from('join_requests').insert([{ group_id: groupId, user_id: currentUser.id }]);
     if (error) alert("Already requested or member!");
-    else alert("Request sent!");   // ✅ আর search field clear হবে না
+    else { alert("Request sent!"); document.getElementById('search-id').value = ""; document.getElementById('search-result').classList.add('hidden'); }
 }
 function shareGroupLink() {
     if (!activeGroupId) return;
@@ -1206,8 +1182,17 @@ function toggleNotifications() { document.getElementById('notification-panel').c
    STARS
    ============================================================ */
 async function showMemberProfile(member) {
-    // পুরনো ছোট popup এর বদলে full profile খুলবে
-    await openFullProfile(member.user_id);
+    currentPopupMemberId = member.user_id;
+    currentPopupMemberName = member.name;
+    currentPopupMemberAvatar = member.avatar_url || 'https://placehold.co/150';
+    currentPopupMemberRole = member.role;
+    document.getElementById('popup-member-avatar').src = currentPopupMemberAvatar;
+    document.getElementById('popup-member-name').innerText = currentPopupMemberName;
+    const roleSpan = document.getElementById('popup-member-role');
+    roleSpan.innerText = currentPopupMemberRole ? (currentPopupMemberRole.charAt(0).toUpperCase() + currentPopupMemberRole.slice(1)) : 'Member';
+    roleSpan.style.display = 'inline-block';
+    await updateStarUI();
+    document.getElementById('member-profile-popup').classList.remove('hidden');
 }
 async function updateStarUI() {
     if (!currentPopupMemberId || !currentUser) return;
@@ -1242,9 +1227,7 @@ function showApp() {
     document.getElementById('app-container').classList.remove('hidden');
     document.getElementById('welcome-user').innerText = currentUser.user_metadata.name || currentUser.email;
     document.getElementById('user-avatar').src = currentUser.user_metadata.avatar_url || "https://placehold.co/40";
-    document.getElementById('user-avatar').onclick = openMyFullProfile;
     updateMyStarCount();
-    loadDMUnreadBadge();
 }
 function showAuth() {
     document.getElementById('auth-container').classList.remove('hidden');
@@ -2034,285 +2017,7 @@ window.addEventListener('message', (event) => {
 });
 
 
-/* ============================================================
-   ✅ NEW: FULL PROFILE PAGE
-   ============================================================ */
-let _currentProfileUserId = null;
 
-async function openMyFullProfile() {
-    await openFullProfile(currentUser.id);
-}
-
-async function openFullProfile(userId) {
-    _currentProfileUserId = userId;
-
-    // Fetch profile
-    let profile = null;
-    const { data } = await supabaseClient.from('profiles').select('*').eq('id', userId).maybeSingle();
-    if (data) profile = data;
-
-    // Fallback to metadata if own profile
-    if (!profile && userId === currentUser.id) {
-        profile = {
-            name: currentUser.user_metadata.name,
-            avatar_url: currentUser.user_metadata.avatar_url,
-            about: currentUser.user_metadata.about,
-            role: currentUser.user_metadata.role,
-            gender: currentUser.user_metadata.gender,
-            username: currentUser.user_metadata.username,
-            email: currentUser.email
-        };
-    }
-    if (!profile) profile = { name: 'Unknown User', avatar_url: 'https://placehold.co/150' };
-
-    document.getElementById('fp-avatar').src = profile.avatar_url || 'https://placehold.co/150';
-    document.getElementById('fp-name').innerText = profile.name || '—';
-    document.getElementById('fp-username').innerText = profile.username ? '@' + profile.username : '@' + (profile.email || 'user');
-    document.getElementById('fp-about').innerText = profile.about || '—';
-    document.getElementById('fp-role').innerText = profile.role || '—';
-    document.getElementById('fp-gender').innerText = profile.gender || '—';
-
-    // Stars
-    const { count } = await supabaseClient.from('user_stars')
-        .select('*', { count: 'exact', head: true })
-        .eq('receiver_user_id', userId);
-    document.getElementById('fp-stars').innerText = `★ ${count || 0} star${count === 1 ? '' : 's'}`;
-
-    // Show/hide pen & actions
-    const isMe = userId === currentUser.id;
-    document.getElementById('fp-pen').style.display = isMe ? 'flex' : 'none';
-    document.getElementById('fp-edit-btn').style.display = isMe ? 'inline-block' : 'none';
-    document.getElementById('fp-msg-btn').style.display = isMe ? 'none' : 'inline-block';
-
-    document.getElementById('full-profile-modal').classList.remove('hidden');
-}
-
-function closeFullProfile() {
-    document.getElementById('full-profile-modal').classList.add('hidden');
-    _currentProfileUserId = null;
-}
-
-function triggerProfilePicChange() {
-    if (_currentProfileUserId !== currentUser.id) return alert("You can only change your own picture.");
-    document.getElementById('fp-pic-input').click();
-}
-
-// Attach pic change listener once (in DOMContentLoaded or here)
-document.addEventListener('DOMContentLoaded', () => {
-    document.getElementById('fp-pic-input')?.addEventListener('change', async e => {
-        const file = e.target.files[0]; e.target.value = '';
-        if (!file) return;
-        const filePath = `avatars/${Date.now()}_${file.name}`;
-        const { error } = await supabaseClient.storage.from('classroom_uploads').upload(filePath, file);
-        if (error) return alert("Upload failed: " + error.message);
-        const url = supabaseClient.storage.from('classroom_uploads').getPublicUrl(filePath).data.publicUrl;
-
-        await supabaseClient.auth.updateUser({ data: { avatar_url: url } });
-        await supabaseClient.from('profiles').upsert({
-            id: currentUser.id, avatar_url: url, name: currentUser.user_metadata.name, email: currentUser.email
-        }, { onConflict: 'id' });
-
-        currentUser = (await supabaseClient.auth.getUser()).data.user;
-        document.getElementById('fp-avatar').src = url;
-        document.getElementById('user-avatar').src = url;
-        alert("Profile picture updated!");
-    });
-
-    // Outside-click close for full profile
-    document.getElementById('full-profile-modal')?.addEventListener('click', e => {
-        if (e.target.id === 'full-profile-modal') closeFullProfile();
-    });
-
-    // Outside-click close for DM modal
-    document.getElementById('dm-modal')?.addEventListener('click', e => {
-        if (e.target.id === 'dm-modal') closeDM();
-    });
-
-    // Outside-click close for notification panel
-    document.addEventListener('click', e => {
-        const panel = document.getElementById('notification-panel');
-        if (!panel || panel.classList.contains('hidden')) return;
-        const btn = e.target.closest('button[onclick*="toggleNotifications"]');
-        if (panel.contains(e.target) || btn) return;
-        panel.classList.add('hidden');
-    });
-
-    // Outside-click close for settings dropdown
-    document.addEventListener('click', e => {
-        const dd = document.getElementById('settings-dropdown');
-        if (!dd || dd.classList.contains('hidden')) return;
-        const btn = e.target.closest('.gear-btn');
-        if (dd.contains(e.target) || btn) return;
-        dd.classList.add('hidden');
-    });
-});
-
-function toggleSettingsMenu(e) {
-    if (e) e.stopPropagation();
-    const dd = document.getElementById('settings-dropdown');
-    if (dd) dd.classList.toggle('hidden');
-}
-
-function messageFromProfile() {
-    if (!_currentProfileUserId || _currentProfileUserId === currentUser.id) return;
-    const uid = _currentProfileUserId;
-    closeFullProfile();
-    openDMChat(uid);
-}
-
-/* ============================================================
-   ✅ NEW: DIRECT MESSAGES (DM)
-   ============================================================ */
-let _dmCurrentUserId = null;
-let _dmPollInterval = null;
-
-function openDMList() {
-    document.getElementById('dm-modal').classList.remove('hidden');
-    document.getElementById('dm-container').classList.add('dm-list-mode');
-    loadDMConversations();
-}
-
-function closeDM() {
-    document.getElementById('dm-modal').classList.add('hidden');
-    _dmCurrentUserId = null;
-    if (_dmPollInterval) { clearInterval(_dmPollInterval); _dmPollInterval = null; }
-}
-
-function backToDMList() {
-    document.getElementById('dm-container').classList.add('dm-list-mode');
-    _dmCurrentUserId = null;
-    if (_dmPollInterval) { clearInterval(_dmPollInterval); _dmPollInterval = null; }
-    loadDMConversations();
-}
-
-async function loadDMConversations() {
-    const list = document.getElementById('dm-conversations-list');
-    list.innerHTML = '<li style="padding:20px;text-align:center;color:#888;">Loading...</li>';
-
-    const { data, error } = await supabaseClient
-        .from('direct_messages')
-        .select('sender_id, receiver_id, message_text, created_at')
-        .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
-        .order('created_at', { ascending: false })
-        .limit(200);
-
-    if (error) { list.innerHTML = '<li style="padding:20px;color:#d32f2f;">Error loading messages</li>'; return; }
-    if (!data || !data.length) {
-        list.innerHTML = '<li style="padding:30px;text-align:center;color:#888;">No conversations yet.<br><span style="font-size:12px;">Visit someone\'s profile and click Message to start.</span></li>';
-        return;
-    }
-
-    // Group by conversation partner, keep latest message
-    const convMap = new Map();
-    data.forEach(m => {
-        const other = m.sender_id === currentUser.id ? m.receiver_id : m.sender_id;
-        if (!convMap.has(other)) convMap.set(other, m);
-    });
-
-    // Load profiles
-    const ids = [...convMap.keys()];
-    const { data: profiles } = await supabaseClient.from('profiles').select('id, name, avatar_url').in('id', ids);
-    const profMap = {};
-    (profiles || []).forEach(p => profMap[p.id] = p);
-
-    list.innerHTML = '';
-    convMap.forEach((msg, otherId) => {
-        const p = profMap[otherId] || { name: 'Unknown', avatar_url: 'https://placehold.co/40' };
-        const li = document.createElement('li');
-        li.className = 'dm-conv-item';
-        li.onclick = () => openDMChat(otherId);
-        li.innerHTML = `
-            <img class="dm-conv-avatar" src="${p.avatar_url || 'https://placehold.co/40'}">
-            <div class="dm-conv-info">
-                <div class="dm-conv-name">${p.name || 'Unknown'}</div>
-                <div class="dm-conv-last">${msg.message_text}</div>
-            </div>`;
-        list.appendChild(li);
-    });
-}
-
-async function openDMChat(userId) {
-    _dmCurrentUserId = userId;
-    document.getElementById('dm-modal').classList.remove('hidden');
-    document.getElementById('dm-container').classList.remove('dm-list-mode');
-
-    // Load profile
-    const { data: profile } = await supabaseClient.from('profiles').select('name, avatar_url').eq('id', userId).maybeSingle();
-    document.getElementById('dm-chat-avatar').src = profile?.avatar_url || 'https://placehold.co/34';
-    document.getElementById('dm-chat-name').innerText = profile?.name || 'Unknown';
-
-    await loadDMChat();
-    if (_dmPollInterval) clearInterval(_dmPollInterval);
-    _dmPollInterval = setInterval(loadDMChat, 3000);
-}
-
-async function loadDMChat() {
-    if (!_dmCurrentUserId) return;
-    const box = document.getElementById('dm-messages');
-    const { data, error } = await supabaseClient
-        .from('direct_messages')
-        .select('id, sender_id, receiver_id, message_text, created_at')
-        .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${_dmCurrentUserId}),and(sender_id.eq.${_dmCurrentUserId},receiver_id.eq.${currentUser.id})`)
-        .order('created_at', { ascending: true });
-
-    if (error) { box.innerHTML = '<div class="dm-empty">Error loading</div>'; return; }
-    if (!data || !data.length) {
-        box.innerHTML = '<div class="dm-empty">No messages yet. Say hi! 👋</div>';
-        return;
-    }
-
-    box.innerHTML = '';
-    data.forEach(m => {
-        const div = document.createElement('div');
-        div.className = 'dm-msg ' + (m.sender_id === currentUser.id ? 'me' : 'them');
-        div.textContent = m.message_text;
-        box.appendChild(div);
-    });
-    box.scrollTop = box.scrollHeight;
-}
-
-async function sendDM() {
-    if (!_dmCurrentUserId) return;
-    const input = document.getElementById('dm-input');
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
-
-    const { error } = await supabaseClient.from('direct_messages').insert([{
-        sender_id: currentUser.id, receiver_id: _dmCurrentUserId, message_text: text
-    }]);
-    if (error) { alert("Send failed: " + error.message); return; }
-    await loadDMChat();
-    loadDMConversations();
-}
-
-async function loadDMUnreadBadge() {
-    try {
-        const { count } = await supabaseClient.from('direct_messages')
-            .select('*', { count: 'exact', head: true })
-            .eq('receiver_id', currentUser.id).is('read_at', null);
-        const badge = document.getElementById('dm-badge');
-        if (!badge) return;
-        if (count && count > 0) { badge.innerText = count; badge.classList.remove('hidden'); }
-        else badge.classList.add('hidden');
-    } catch (e) {}
-}
-
-/* ============================================================
-   ✅ FIX: Search field doesn't clear on join request
-   ============================================================ */
-async function sendJoinRequest(groupId) {
-    const { error } = await supabaseClient.from('join_requests').insert([{ group_id: groupId, user_id: currentUser.id }]);
-    if (error) alert("Already requested or member!");
-    else {
-        alert("Request sent!");
-        // ✅ Search field intentionally NOT cleared anymore
-    }
-}
-
-/* ============================================================
-   ✅ FIX: toggleNotifications also closes on outside click (added above)
-   ============================================================ */
 
 /* ============================================================
    ✅ CAPTCHA PATCH — paste at the very bottom of app.js
@@ -2369,295 +2074,3 @@ supabaseClient.auth.onAuthStateChange((event) => {
         console.log('[CaptchaPatch] 🔄 Turnstile reset after SIGNED_IN');
     }
 });
-
-
-
-
-
-
-/* ============================================================
-   ✅ FINAL BUG-FIX PATCH — paste at very bottom of app.js
-   ------------------------------------------------------------
-   Fixes:
-     1. DM unread badge never decreases (read_at not set)
-     2. DM realtime — no badge update on new DM
-     3. Star button missing (HTML element may not exist)
-     4. DM sidebar empty when opened from profile
-   Safe to paste — no manual replace needed.
-   ============================================================ */
-(function () {
-    'use strict';
-
-    /* ---------- Helper: safe DOM setter ---------- */
-    const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.innerText = val; };
-    const setAttr = (id, attr, val) => { const el = document.getElementById(id); if (el) el[attr] = val; };
-    const setDisplay = (id, disp) => { const el = document.getElementById(id); if (el) el.style.display = disp; };
-
-    /* ==================== FIX 1 + 4: openDMChat ==================== */
-    window.openDMChat = async function (userId) {
-        _dmCurrentUserId = userId;
-
-        const modal = document.getElementById('dm-modal');
-        if (modal) modal.classList.remove('hidden');
-        const container = document.getElementById('dm-container');
-        if (container) container.classList.remove('dm-list-mode');
-
-        /* Load sidebar conversation list (fixes #4) */
-        if (typeof loadDMConversations === 'function') loadDMConversations();
-
-        /* Mark unread messages as read (fixes #1) */
-        try {
-            await supabaseClient
-                .from('direct_messages')
-                .update({ read_at: new Date().toISOString() })
-                .eq('receiver_id', currentUser.id)
-                .eq('sender_id', userId)
-                .is('read_at', null);
-        } catch (e) { console.warn('DM read-mark error:', e); }
-        if (typeof loadDMUnreadBadge === 'function') loadDMUnreadBadge();
-
-        /* Load profile */
-        const { data: profile } = await supabaseClient
-            .from('profiles')
-            .select('name, avatar_url')
-            .eq('id', userId)
-            .maybeSingle();
-        setAttr('dm-chat-avatar', 'src', profile?.avatar_url || 'https://placehold.co/34');
-        setEl('dm-chat-name', profile?.name || 'Unknown');
-
-        await window.loadDMChat();
-
-        if (_dmPollInterval) clearInterval(_dmPollInterval);
-        _dmPollInterval = setInterval(window.loadDMChat, 3000);
-    };
-
-    /* ==================== FIX 1: loadDMChat ==================== */
-    window.loadDMChat = async function () {
-        if (!_dmCurrentUserId) return;
-        const box = document.getElementById('dm-messages');
-        if (!box) return;
-
-        const { data, error } = await supabaseClient
-            .from('direct_messages')
-            .select('id, sender_id, receiver_id, message_text, created_at')
-            .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${_dmCurrentUserId}),and(sender_id.eq.${_dmCurrentUserId},receiver_id.eq.${currentUser.id})`)
-            .order('created_at', { ascending: true });
-
-        if (error) { box.innerHTML = '<div class="dm-empty">Error loading</div>'; return; }
-        if (!data || !data.length) {
-            box.innerHTML = '<div class="dm-empty">No messages yet. Say hi! 👋</div>';
-            return;
-        }
-
-        box.innerHTML = '';
-        data.forEach(m => {
-            const div = document.createElement('div');
-            div.className = 'dm-msg ' + (m.sender_id === currentUser.id ? 'me' : 'them');
-            div.textContent = m.message_text;
-            box.appendChild(div);
-        });
-        box.scrollTop = box.scrollHeight;
-
-        /* Mark as read while chat open */
-        try {
-            await supabaseClient
-                .from('direct_messages')
-                .update({ read_at: new Date().toISOString() })
-                .eq('receiver_id', currentUser.id)
-                .eq('sender_id', _dmCurrentUserId)
-                .is('read_at', null);
-        } catch (e) {}
-        if (typeof loadDMUnreadBadge === 'function') loadDMUnreadBadge();
-    };
-
-    /* ==================== FIX 2: DM realtime ==================== */
-    function setupDMRealtime() {
-        if (!currentUser) { setTimeout(setupDMRealtime, 500); return; }
-        try {
-            const ch = supabaseClient.channel('dm-rt-' + currentUser.id);
-            ch.on(
-                'postgres_changes',
-                { event: 'INSERT', schema: 'public', table: 'direct_messages' },
-                async (payload) => {
-                    const m = payload.new;
-                    if (!m) return;
-
-                    /* Receiver → update badge */
-                    if (m.receiver_id === currentUser.id) {
-                        if (typeof loadDMUnreadBadge === 'function') loadDMUnreadBadge();
-
-                        /* If chat open with this sender → mark read + refresh */
-                        if (_dmCurrentUserId && m.sender_id === _dmCurrentUserId) {
-                            try {
-                                await supabaseClient
-                                    .from('direct_messages')
-                                    .update({ read_at: new Date().toISOString() })
-                                    .eq('id', m.id);
-                            } catch (e) {}
-                            if (typeof loadDMUnreadBadge === 'function') loadDMUnreadBadge();
-                            window.loadDMChat();
-                        }
-                    }
-
-                    /* DM modal open → refresh chat + sidebar */
-                    const dmModal = document.getElementById('dm-modal');
-                    if (dmModal && !dmModal.classList.contains('hidden')) {
-                        if (m.sender_id === _dmCurrentUserId || m.receiver_id === _dmCurrentUserId) {
-                            window.loadDMChat();
-                        }
-                        if (typeof loadDMConversations === 'function') loadDMConversations();
-                    }
-                }
-            ).subscribe();
-        } catch (e) { console.warn('DM realtime setup error:', e); }
-    }
-    setTimeout(setupDMRealtime, 2500);
-
-    /* ==================== FIX 3: Star helpers ==================== */
-    window.toggleStarFromProfile = async function () {
-        if (!_currentProfileUserId || _currentProfileUserId === currentUser.id) return;
-
-        const { data } = await supabaseClient
-            .from('user_stars')
-            .select('id')
-            .eq('giver_user_id', currentUser.id)
-            .eq('receiver_user_id', _currentProfileUserId)
-            .maybeSingle();
-
-        if (data) {
-            await supabaseClient.from('user_stars').delete().eq('id', data.id);
-        } else {
-            await supabaseClient.from('user_stars').insert([{
-                giver_user_id: currentUser.id,
-                receiver_user_id: _currentProfileUserId
-            }]);
-        }
-
-        await window.refreshProfileStarUI();
-        if (typeof updateMyStarCount === 'function') await updateMyStarCount();
-    };
-
-    window.refreshProfileStarUI = async function () {
-        if (!_currentProfileUserId) return;
-
-        const { count } = await supabaseClient
-            .from('user_stars')
-            .select('*', { count: 'exact', head: true })
-            .eq('receiver_user_id', _currentProfileUserId);
-
-        const countEl = document.getElementById('fp-star-count');
-        if (countEl) countEl.innerText = `★ ${count || 0} star${count === 1 ? '' : 's'}`;
-
-        const btn = document.getElementById('fp-star-btn');
-        if (!btn) return;
-
-        const isMe = _currentProfileUserId === currentUser.id;
-        btn.style.display = isMe ? 'none' : 'inline-block';
-        if (isMe) return;
-
-        const { data: given } = await supabaseClient
-            .from('user_stars')
-            .select('id')
-            .eq('giver_user_id', currentUser.id)
-            .eq('receiver_user_id', _currentProfileUserId)
-            .maybeSingle();
-
-        btn.innerHTML = given ? '★' : '☆';
-        btn.style.color = given ? '#e4b400' : '#aaa';
-    };
-
-    /* Auto-inject star button if HTML doesn't have it */
-    function ensureStarElement() {
-        /* Already injected? */
-        if (document.getElementById('fp-star-btn') && document.getElementById('fp-star-count')) return;
-
-        const starHtml = `
-            <span id="fp-star-count">★ 0</span>
-            <button id="fp-star-btn" onclick="toggleStarFromProfile()"
-                style="background:none;border:none;font-size:22px;cursor:pointer;margin-left:8px;vertical-align:middle;">☆</button>
-        `;
-
-        /* Case A: existing #fp-stars container */
-        let fpStars = document.getElementById('fp-stars');
-        if (fpStars) { fpStars.innerHTML = starHtml; return; }
-
-        /* Case B: create after #fp-username */
-        const fpUsername = document.getElementById('fp-username');
-        if (fpUsername && fpUsername.parentElement) {
-            fpStars = document.createElement('div');
-            fpStars.id = 'fp-stars';
-            fpStars.className = 'fp-stars';
-            fpStars.innerHTML = starHtml;
-            fpUsername.insertAdjacentElement('afterend', fpStars);
-            return;
-        }
-
-        /* Case C: create after #fp-name */
-        const fpName = document.getElementById('fp-name');
-        if (fpName && fpName.parentElement) {
-            fpStars = document.createElement('div');
-            fpStars.id = 'fp-stars';
-            fpStars.className = 'fp-stars';
-            fpStars.innerHTML = starHtml;
-            fpName.insertAdjacentElement('afterend', fpStars);
-            return;
-        }
-
-        console.warn('[BugFixPatch] ⚠️ Could not place star button — #fp-stars / #fp-username / #fp-name all missing');
-    }
-
-    /* ==================== FIX 3 (part 2): override openFullProfile ==================== */
-    window.openFullProfile = async function (userId) {
-        _currentProfileUserId = userId;
-
-        /* Fetch profile */
-        let profile = null;
-        const { data } = await supabaseClient.from('profiles').select('*').eq('id', userId).maybeSingle();
-        if (data) profile = data;
-
-        if (!profile && userId === currentUser.id) {
-            profile = {
-                name: currentUser.user_metadata.name,
-                avatar_url: currentUser.user_metadata.avatar_url,
-                about: currentUser.user_metadata.about,
-                role: currentUser.user_metadata.role,
-                gender: currentUser.user_metadata.gender,
-                username: currentUser.user_metadata.username,
-                email: currentUser.email
-            };
-        }
-        if (!profile) profile = { name: 'Unknown User', avatar_url: 'https://placehold.co/150' };
-
-        setAttr('fp-avatar', 'src', profile.avatar_url || 'https://placehold.co/150');
-        setEl('fp-name', profile.name || '—');
-        setEl('fp-username', profile.username ? '@' + profile.username : '@' + (profile.email || 'user'));
-        setEl('fp-about', profile.about || '—');
-        setEl('fp-role', profile.role || '—');
-        setEl('fp-gender', profile.gender || '—');
-
-        /* Ensure star element exists, then refresh */
-        ensureStarElement();
-        try { await window.refreshProfileStarUI(); } catch (e) { console.warn('star UI:', e); }
-
-        /* Show/hide pen & action buttons */
-        const isMe = userId === currentUser.id;
-        setDisplay('fp-pen', isMe ? 'flex' : 'none');
-        setDisplay('fp-edit-btn', isMe ? 'inline-block' : 'none');
-        setDisplay('fp-msg-btn', isMe ? 'none' : 'inline-block');
-
-        const modal = document.getElementById('full-profile-modal');
-        if (modal) modal.classList.remove('hidden');
-    };
-
-    /* Safety net: if modal opens some other way, inject star button */
-    setTimeout(() => {
-        const modal = document.getElementById('full-profile-modal');
-        if (!modal) return;
-        const obs = new MutationObserver(() => {
-            if (!modal.classList.contains('hidden')) ensureStarElement();
-        });
-        obs.observe(modal, { attributes: true, attributeFilter: ['class'] });
-    }, 800);
-
-    console.log('[BugFixPatch] ✅ Applied — DM read-mark, DM realtime, Star button, DM sidebar');
-})();
