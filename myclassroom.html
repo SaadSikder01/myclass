@@ -14,43 +14,34 @@
          ============================================================ -->
     <script>
         window.captchaToken = null;
-
         window.onTurnstileSuccess = function (token) {
             console.log('[Turnstile] ✅ Token received:', token ? token.slice(0, 12) + '...' : '(empty)');
             window.captchaToken = token;
         };
-
         window.onTurnstileExpired = function () {
             console.log('[Turnstile] ⚠️ Token expired / reset');
             window.captchaToken = null;
         };
-
         window.resetTurnstile = function () {
             window.captchaToken = null;
             try {
                 if (window.turnstile && typeof window.turnstile.reset === 'function') {
                     window.turnstile.reset();
                     console.log('[Turnstile] 🔄 Widget reset');
-                } else {
-                    console.log('[Turnstile] reset() not yet available');
                 }
             } catch (e) {
                 console.error('[Turnstile] reset failed:', e);
                 try {
                     document.querySelectorAll('.cf-turnstile').forEach(function (el) {
                         var wid = el.getAttribute('data-widget-id');
-                        if (wid) {
-                            try { window.turnstile.reset(wid); } catch (err) { /* ignore */ }
-                        }
+                        if (wid) { try { window.turnstile.reset(wid); } catch (err) {} }
                     });
-                } catch (e2) { /* ignore */ }
+                } catch (e2) {}
             }
         };
-
-        // Diagnostic: warn if Turnstile script blocked (adblocker / CSP)
         setTimeout(function () {
             if (!window.turnstile) {
-                console.warn('[Turnstile] ⚠️ Script not loaded — check adblocker / firewall for challenges.cloudflare.com');
+                console.warn('[Turnstile] ⚠️ Script not loaded — check adblocker/firewall for challenges.cloudflare.com');
             } else {
                 var n = document.querySelectorAll('.cf-turnstile').length;
                 console.log('[Turnstile] Widgets in DOM:', n, '| API ready:', !!window.turnstile);
@@ -62,83 +53,46 @@
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
     <style>
-        /* ============================================================
-           THEME VARIABLES
-           ============================================================ */
+        /* ========== THEME VARIABLES ========== */
         :root {
-            --wa-dark-green: #075E54;
-            --wa-teal: #128C7E;
-            --wa-light-green: #25D366;
-            --wa-bg: #f0f2f5;
-            --wa-chat-bg: #efeae2;
-            --wa-bubble-me: #dcf8c6;
-            --wa-bubble-them: #ffffff;
-            --msg-search-bg: #f0f2f5;
-            --text-color: #111111;
-            --card-bg: #ffffff;
+            --wa-dark-green: #075E54; --wa-teal: #128C7E; --wa-light-green: #25D366;
+            --wa-bg: #f0f2f5; --wa-chat-bg: #efeae2; --wa-bubble-me: #dcf8c6; --wa-bubble-them: #ffffff;
+            --msg-search-bg: #f0f2f5; --text-color: #111111; --card-bg: #ffffff;
         }
         body.dark-mode {
-            --wa-dark-green: #202c33;
-            --wa-teal: #00a884;
-            --wa-bg: #111b21;
-            --wa-chat-bg: #0b141a;
-            --wa-bubble-me: #005c4b;
-            --wa-bubble-them: #202c33;
-            --msg-search-bg: #2a3942;
-            --text-color: #e9edef;
-            --card-bg: #111b21;
+            --wa-dark-green: #202c33; --wa-teal: #00a884; --wa-bg: #111b21;
+            --wa-chat-bg: #0b141a; --wa-bubble-me: #005c4b; --wa-bubble-them: #202c33;
+            --msg-search-bg: #2a3942; --text-color: #e9edef; --card-bg: #111b21;
         }
-
-        /* ============================================================
-           BASE
-           ============================================================ */
         body.container {
-            max-width: 100%; padding: 0; margin: 0;
-            background-color: var(--wa-bg); height: 100vh;
-            display: flex; flex-direction: column;
+            max-width: 100%; padding: 0; margin: 0; background-color: var(--wa-bg);
+            height: 100vh; display: flex; flex-direction: column;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: var(--text-color);
-            transition: background 0.3s, color 0.3s;
+            color: var(--text-color); transition: background 0.3s, color 0.3s;
         }
         .hidden { display: none !important; }
-
-        /* ============================================================
-           AUTH
-           ============================================================ */
         #auth-container {
             max-width: 450px; margin: 60px auto; padding: 20px;
-            background: white; border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
         }
-
-        /* ============================================================
-           APP CONTAINER
-           ============================================================ */
         #app-container { display: flex; flex-direction: column; height: 100vh; width: 100%; }
-
-        /* ============================================================
-           HEADER
-           ============================================================ */
         header {
-            background: var(--wa-dark-green); color: white;
-            padding: 10px 20px; display: flex; justify-content: space-between;
-            align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-            z-index: 10; transition: background 0.3s, display 0.3s;
+            background: var(--wa-dark-green); color: white; padding: 10px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10;
+            transition: background 0.3s, display 0.3s;
         }
         .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
         .settings-dropdown-container { position: relative; }
         .gear-btn {
-            background: transparent; border: none; padding: 0;
-            font-size: 20px; cursor: pointer; color: white;
-            width: auto; line-height: 1;
+            background: transparent; border: none; padding: 0; font-size: 20px;
+            cursor: pointer; color: white; width: auto; line-height: 1;
         }
         .gear-btn:hover { opacity: 0.8; background: transparent; }
         .dropdown-menu {
-            position: absolute; right: 0; top: 100%;
-            background: var(--card-bg); border: 1px solid #ccc;
-            border-radius: 8px; width: 180px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
-            z-index: 50; padding: 5px 0; margin-top: 5px;
+            position: absolute; right: 0; top: 100%; background: var(--card-bg);
+            border: 1px solid #ccc; border-radius: 8px; width: 180px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15); z-index: 50; padding: 5px 0; margin-top: 5px;
         }
         body.dark-mode .dropdown-menu { border-color: #374248; }
         .dropdown-menu a {
@@ -152,61 +106,38 @@
             padding: 2px 8px; margin-left: 8px; font-size: 14px; color: #ffd700;
         }
         .notification-badge {
-            background: var(--wa-light-green); color: white;
-            border-radius: 50%; padding: 2px 7px;
-            font-size: 11px; font-weight: bold;
+            background: var(--wa-light-green); color: white; border-radius: 50%;
+            padding: 2px 7px; font-size: 11px; font-weight: bold;
         }
-
-        /* ============================================================
-           LAYOUT
-           ============================================================ */
         #app-layout { display: flex; flex: 1; overflow: hidden; position: relative; }
-
-        /* ============================================================
-           SIDEBAR
-           ============================================================ */
         .sidebar {
-            width: 360px; background: var(--card-bg);
-            border-right: 1px solid #e1e1e1;
-            display: flex; flex-direction: column;
-            transition: all 0.3s; position: relative;
+            width: 360px; background: var(--card-bg); border-right: 1px solid #e1e1e1;
+            display: flex; flex-direction: column; transition: all 0.3s; position: relative;
         }
         body.dark-mode .sidebar { border-right-color: #222e35; }
-        .sidebar-top {
-            padding: 15px 20px 10px;
-            display: flex; justify-content: space-between; align-items: center;
-        }
+        .sidebar-top { padding: 15px 20px 10px; display: flex; justify-content: space-between; align-items: center; }
         .sidebar-top h3 { margin: 0; font-size: 24px; font-weight: 700; }
         .add-group-btn {
-            width: 40px; height: 40px; border-radius: 50%;
-            background: var(--msg-search-bg); border: none;
-            color: var(--text-color); font-size: 20px; font-weight: bold;
-            display: flex; align-items: center; justify-content: center;
-            cursor: pointer; padding: 0;
+            width: 40px; height: 40px; border-radius: 50%; background: var(--msg-search-bg);
+            border: none; color: var(--text-color); font-size: 20px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
         }
         .add-group-btn:hover { opacity: 0.9; }
-        .messenger-search-box {
-            padding: 0 20px 15px;
-            border-bottom: 1px solid var(--msg-search-bg);
-        }
+        .messenger-search-box { padding: 0 20px 15px; border-bottom: 1px solid var(--msg-search-bg); }
         .search-wrapper {
-            display: flex; background: var(--msg-search-bg);
-            border-radius: 20px; padding: 4px 15px; align-items: center;
+            display: flex; background: var(--msg-search-bg); border-radius: 20px;
+            padding: 4px 15px; align-items: center;
         }
         .search-wrapper input {
-            background: transparent; border: none; margin: 0;
-            padding: 6px 0; font-size: 14px; color: var(--text-color);
-            flex: 1;
+            background: transparent; border: none; margin: 0; padding: 6px 0;
+            font-size: 14px; color: var(--text-color); flex: 1;
         }
         .search-wrapper input:focus { box-shadow: none; outline: none; }
         .search-wrapper button {
             background: transparent; border: none; padding: 0 0 0 10px;
             color: #65676b; font-size: 16px; cursor: pointer; width: auto;
         }
-        #search-result {
-            padding: 10px 20px; background: var(--card-bg);
-            max-height: 150px; overflow-y: auto;
-        }
+        #search-result { padding: 10px 20px; background: var(--card-bg); max-height: 150px; overflow-y: auto; }
         .chat-list-container { flex: 1; overflow-y: auto; }
         #my-groups-list { list-style: none; padding: 0; margin: 0; }
         #my-groups-list li { border-bottom: 1px solid var(--msg-search-bg); }
@@ -216,15 +147,11 @@
         }
         .chat-item:hover { background: var(--msg-search-bg); text-decoration: none; }
         .chat-item-avatar {
-            width: 48px; height: 48px; border-radius: 50%;
-            object-fit: cover; margin-right: 15px;
-            background: #ccc; flex-shrink: 0;
+            width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
+            margin-right: 15px; background: #ccc; flex-shrink: 0;
         }
         .chat-item-info { flex: 1; min-width: 0; }
-        .chat-item-header {
-            display: flex; justify-content: space-between;
-            align-items: baseline; margin-bottom: 2px;
-        }
+        .chat-item-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
         .chat-item-name {
             font-weight: 600; font-size: 16px; margin: 0;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -234,126 +161,71 @@
             font-size: 13px; color: #666; margin: 0;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-
-        /* ============================================================
-           MODALS (generic)
-           ============================================================ */
         .modal-overlay {
-            position: fixed; top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.5);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 100;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100;
         }
         .custom-modal {
-            background: var(--card-bg); color: var(--text-color);
-            padding: 25px; border-radius: 12px;
-            width: 90%; max-width: 450px;
+            background: var(--card-bg); color: var(--text-color); padding: 25px;
+            border-radius: 12px; width: 90%; max-width: 450px;
             box-shadow: 0 4px 20px rgba(0,0,0,0.15);
         }
-        .custom-modal h4 {
-            margin-top: 0; margin-bottom: 20px;
-            color: var(--wa-teal); font-weight: 700;
-        }
-        .custom-modal input, .custom-modal label {
-            margin-bottom: 15px; color: var(--text-color);
-        }
-        .custom-modal input {
-            background: var(--msg-search-bg); border: 1px solid #ccc;
-            color: var(--text-color);
-        }
+        .custom-modal h4 { margin-top: 0; margin-bottom: 20px; color: var(--wa-teal); font-weight: 700; }
+        .custom-modal input, .custom-modal label { margin-bottom: 15px; color: var(--text-color); }
+        .custom-modal input { background: var(--msg-search-bg); border: 1px solid #ccc; color: var(--text-color); }
         body.dark-mode .custom-modal input { border-color: #374248; }
-        .modal-buttons {
-            display: flex; gap: 10px;
-            justify-content: flex-end; margin-top: 10px;
-        }
-        .modal-buttons button {
-            margin: 0; padding: 8px 20px;
-            font-size: 15px; width: auto;
-        }
-
-        /* ============================================================
-           PROFILE POPUP
-           ============================================================ */
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
+        .modal-buttons button { margin: 0; padding: 8px 20px; font-size: 15px; width: auto; }
         .member-profile-popup-content { text-align: center; max-width: 350px; }
         .member-profile-popup-content .large-avatar {
-            width: 120px; height: 120px; border-radius: 50%;
-            object-fit: cover; cursor: pointer; margin-bottom: 15px;
-            border: 3px solid var(--wa-teal);
+            width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
+            cursor: pointer; margin-bottom: 15px; border: 3px solid var(--wa-teal);
         }
         .member-profile-popup-content h3 { margin: 0 0 5px; font-size: 20px; }
         .member-profile-popup-content .role-badge-large {
             display: inline-block; background: #e0f2fe; color: #0369a1;
-            padding: 4px 12px; border-radius: 12px;
-            font-weight: 600; font-size: 13px; margin-top: 8px;
+            padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 13px; margin-top: 8px;
         }
-        body.dark-mode .member-profile-popup-content .role-badge-large {
-            background: #0369a1; color: #e0f2fe;
-        }
-        .star-section {
-            margin-top: 12px; display: flex;
-            align-items: center; justify-content: center; gap: 8px;
-        }
+        body.dark-mode .member-profile-popup-content .role-badge-large { background: #0369a1; color: #e0f2fe; }
+        .star-section { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .star-btn {
-            background: none; border: none; cursor: pointer;
-            font-size: 28px; padding: 4px; line-height: 1;
-            color: #e4b400;
+            background: none; border: none; cursor: pointer; font-size: 28px;
+            padding: 4px; line-height: 1; color: #e4b400;
         }
         .star-btn:disabled { opacity: 0.4; cursor: not-allowed; }
         .star-count { font-weight: 600; font-size: 16px; }
-
-        /* ============================================================
-           MEMBERS LIST
-           ============================================================ */
         .member-item {
             display: flex; align-items: center; justify-content: space-between;
             padding: 10px 0; border-bottom: 1px solid var(--msg-search-bg);
         }
-        .member-info {
-            display: flex; align-items: center; gap: 12px; cursor: pointer;
-        }
-        .member-avatar {
-            width: 38px; height: 38px; border-radius: 50%;
-            object-fit: cover; background: #ccc;
-        }
+        .member-info { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+        .member-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #ccc; }
         .member-name { font-weight: 500; font-size: 15px; }
         .admin-badge {
-            background: #e0f2fe; color: #0369a1;
-            padding: 2px 7px; font-size: 11px;
-            font-weight: bold; border-radius: 4px; margin-left: 5px;
+            background: #e0f2fe; color: #0369a1; padding: 2px 7px;
+            font-size: 11px; font-weight: bold; border-radius: 4px; margin-left: 5px;
         }
         body.dark-mode .admin-badge { background: #0369a1; color: #e0f2fe; }
         .make-admin-btn {
             padding: 3px 10px; font-size: 11px; width: auto;
-            background: var(--wa-teal); border: none; border-radius: 4px;
-            color: white; cursor: pointer;
+            background: var(--wa-teal); border: none; border-radius: 4px; color: white; cursor: pointer;
         }
         .remove-member-btn {
             padding: 3px 10px; font-size: 11px; width: auto;
-            background: #d32f2f; border: none; border-radius: 4px;
-            color: white; cursor: pointer;
+            background: #d32f2f; border: none; border-radius: 4px; color: white; cursor: pointer;
         }
-
-        /* ============================================================
-           MAIN CONTENT
-           ============================================================ */
         .main-content {
             flex: 1; display: flex; flex-direction: column;
-            background: var(--wa-chat-bg);
-            background-size: cover; background-position: center;
+            background: var(--wa-chat-bg); background-size: cover; background-position: center;
         }
         #no-group-selected {
             display: flex; align-items: center; justify-content: center;
             flex: 1; color: #777; text-align: center; padding: 20px;
         }
         #active-classroom { display: flex; flex-direction: column; height: 100%; }
-
-        /* ============================================================
-           CHAT HEADER
-           ============================================================ */
         .chat-header {
-            background: #eeeeee; padding: 10px 20px;
-            display: flex; justify-content: space-between; align-items: center;
+            background: #eeeeee; padding: 10px 20px; display: flex;
+            justify-content: space-between; align-items: center;
             border-bottom: 1px solid #e0e0e0;
         }
         body.dark-mode .chat-header { background: #182229; border-bottom-color: #222e35; }
@@ -363,14 +235,11 @@
             color: var(--wa-teal); font-size: 16px; font-weight: bold;
             cursor: pointer; margin-right: 10px; padding: 0; width: auto;
         }
-        .group-header-controls {
-            display: flex; align-items: center; gap: 8px; position: relative;
-        }
+        .group-header-controls { display: flex; align-items: center; gap: 8px; position: relative; }
         .action-pill {
-            height: 36px; line-height: 36px; padding: 0 14px;
-            font-size: 13px; font-weight: 600; border-radius: 20px;
-            cursor: pointer; display: inline-flex;
-            align-items: center; justify-content: center;
+            height: 36px; line-height: 36px; padding: 0 14px; font-size: 13px;
+            font-weight: 600; border-radius: 20px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
             gap: 6px; border: none; color: white;
         }
         #toggle-invite-btn {
@@ -378,8 +247,8 @@
             border-radius: 50% !important;
             background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%) !important;
             box-shadow: 0 3px 10px rgba(18,140,126,0.4) !important;
-            display: inline-flex !important;
-            align-items: center !important; justify-content: center !important;
+            display: inline-flex !important; align-items: center !important;
+            justify-content: center !important;
             transition: transform 0.25s, box-shadow 0.25s !important;
         }
         #toggle-invite-btn:hover {
@@ -387,48 +256,34 @@
             box-shadow: 0 6px 16px rgba(18,140,126,0.55) !important;
         }
         #share-btn { background: var(--wa-teal); }
-        #call-btn.action-pill {
-            background: #d32f2f;
-            box-shadow: 0 4px 10px rgba(211,47,47,0.4);
-        }
+        #call-btn.action-pill { background: #d32f2f; box-shadow: 0 4px 10px rgba(211,47,47,0.4); }
         #call-btn:hover:not(:disabled) { background: #b71c1c; }
         #call-btn:disabled { background: #888; cursor: not-allowed; }
         .call-text { display: none; }
         .group-gear-btn {
-            background: transparent; border: none; cursor: pointer;
-            color: var(--text-color); border-radius: 50%;
-            display: inline-flex; align-items: center; justify-content: center;
+            background: transparent; border: none; cursor: pointer; color: var(--text-color);
+            border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
             width: 36px; height: 36px; padding: 0;
         }
         .group-gear-btn:hover { background: var(--msg-search-bg); }
         .group-gear-btn svg { width: 20px; height: 20px; pointer-events: none; fill: currentColor; }
         .mobile-options-btn {
-            display: none; background: var(--wa-teal); border: none;
-            color: white; padding: 6px 12px; border-radius: 20px;
-            font-weight: 600; font-size: 13px; cursor: pointer;
-            align-items: center; gap: 4px;
+            display: none; background: var(--wa-teal); border: none; color: white;
+            padding: 6px 12px; border-radius: 20px; font-weight: 600;
+            font-size: 13px; cursor: pointer; align-items: center; gap: 4px;
         }
         .mobile-options-dropdown {
-            position: absolute; right: 0; top: 100%;
-            background: var(--card-bg); border: 1px solid #ccc;
-            border-radius: 12px; width: 200px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-            z-index: 100; padding: 10px 0; margin-top: 8px;
+            position: absolute; right: 0; top: 100%; background: var(--card-bg);
+            border: 1px solid #ccc; border-radius: 12px; width: 200px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 100; padding: 10px 0; margin-top: 8px;
         }
         body.dark-mode .mobile-options-dropdown { border-color: #374248; }
         .mobile-options-dropdown .menu-item {
-            display: flex; align-items: center; gap: 10px;
-            padding: 10px 20px; color: var(--text-color);
-            font-size: 14px; cursor: pointer;
+            display: flex; align-items: center; gap: 10px; padding: 10px 20px;
+            color: var(--text-color); font-size: 14px; cursor: pointer;
         }
         .mobile-options-dropdown .menu-item:hover { background: var(--msg-search-bg); }
-        .mobile-options-dropdown .menu-item svg {
-            width: 18px; height: 18px; fill: currentColor; opacity: 0.8;
-        }
-
-        /* ============================================================
-           CHAT MESSAGES
-           ============================================================ */
+        .mobile-options-dropdown .menu-item svg { width: 18px; height: 18px; fill: currentColor; opacity: 0.8; }
         .chat-box {
             flex: 1; overflow-y: auto; padding: 20px;
             display: flex; flex-direction: column; gap: 10px;
@@ -441,14 +296,9 @@
             box-shadow: 0 1px 1px rgba(0,0,0,0.1); position: relative;
             font-size: 15px; word-break: break-word; color: #303030;
         }
-        .msg-row.me .bubble {
-            background: var(--wa-bubble-me); border-top-right-radius: 0;
-        }
-        .msg-row.them .bubble {
-            background: var(--wa-bubble-them); border-top-left-radius: 0;
-        }
-        body.dark-mode .msg-row.them .bubble,
-        body.dark-mode .msg-row.me .bubble { color: #e9edef; }
+        .msg-row.me .bubble { background: var(--wa-bubble-me); border-top-right-radius: 0; }
+        .msg-row.them .bubble { background: var(--wa-bubble-them); border-top-left-radius: 0; }
+        body.dark-mode .msg-row.them .bubble, body.dark-mode .msg-row.me .bubble { color: #e9edef; }
         .bubble .sender-name {
             font-size: 12px; font-weight: bold; color: var(--wa-teal);
             margin-bottom: 3px; display: flex; align-items: center;
@@ -456,26 +306,17 @@
         }
         .msg-row.me .sender-name { color: #4f772d; }
         body.dark-mode .msg-row.me .sender-name { color: #86efac; }
-        .msg-avatar {
-            width: 24px; height: 24px; border-radius: 50%;
-            object-fit: cover; cursor: pointer;
-        }
+        .msg-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; cursor: pointer; }
         .sender-name-link { cursor: pointer; }
         .sender-name-link:hover { text-decoration: underline; }
-        .edited-tag {
-            font-size: 10px; font-weight: 500; opacity: 0.65;
-            margin-left: 5px; font-style: italic;
-        }
+        .edited-tag { font-size: 10px; font-weight: 500; opacity: 0.65; margin-left: 5px; font-style: italic; }
         .deleted-msg-text {
             font-style: italic; opacity: 0.65; font-size: 14px;
             display: flex; align-items: center; gap: 5px;
         }
-
-        /* Three-dot menu trigger */
         .msg-actions-trigger {
-            position: absolute; top: 3px; right: 3px;
-            width: 22px; height: 22px; border-radius: 50%;
-            background: rgba(0,0,0,0.06);
+            position: absolute; top: 3px; right: 3px; width: 22px; height: 22px;
+            border-radius: 50%; background: rgba(0,0,0,0.06);
             display: none; align-items: center; justify-content: center;
             cursor: pointer; opacity: 0.7; z-index: 4;
         }
@@ -483,78 +324,36 @@
         .msg-row:hover .msg-actions-trigger { display: flex; }
         .msg-actions-trigger:hover { opacity: 1; background: rgba(0,0,0,0.15); }
         .msg-actions-trigger svg { width: 14px; height: 14px; fill: currentColor; }
-        @media (max-width: 768px) {
-            .msg-actions-trigger { display: flex; opacity: 0.55; }
-        }
-
-        /* Three-dot action menu */
+        @media (max-width: 768px) { .msg-actions-trigger { display: flex; opacity: 0.55; } }
         .msg-action-menu {
-            position: fixed; background: var(--card-bg);
-            border: 1px solid #ccc; border-radius: 10px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.24);
-            padding: 6px 0; min-width: 200px;
-            z-index: 900; animation: popIn 0.15s ease;
+            position: fixed; background: var(--card-bg); border: 1px solid #ccc;
+            border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.24);
+            padding: 6px 0; min-width: 200px; z-index: 900; animation: popIn 0.15s ease;
         }
         body.dark-mode .msg-action-menu { border-color: #374248; }
-        @keyframes popIn {
-            from { opacity: 0; transform: translateY(-4px) scale(0.96); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
+        @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
         .msg-action-menu .ma-item {
-            display: flex; align-items: center; gap: 10px;
-            padding: 11px 16px; cursor: pointer;
-            color: var(--text-color); font-size: 14px; font-weight: 500;
+            display: flex; align-items: center; gap: 10px; padding: 11px 16px;
+            cursor: pointer; color: var(--text-color); font-size: 14px; font-weight: 500;
         }
         .msg-action-menu .ma-item:hover { background: var(--msg-search-bg); }
         .msg-action-menu .ma-item.danger { color: #d32f2f; }
-        .msg-action-menu .ma-item svg {
-            width: 16px; height: 16px; fill: currentColor;
-            opacity: 0.8; flex-shrink: 0;
-        }
-
-        /* ============================================================
-           MEDIA
-           ============================================================ */
-        .media-msg img {
-            max-width: 260px; border-radius: 8px;
-            cursor: pointer; display: block;
-        }
-        .media-msg video {
-            max-width: 260px; border-radius: 8px;
-            display: block; background: #000;
-        }
+        .msg-action-menu .ma-item svg { width: 16px; height: 16px; fill: currentColor; opacity: 0.8; flex-shrink: 0; }
+        .media-msg img { max-width: 260px; border-radius: 8px; cursor: pointer; display: block; }
+        .media-msg video { max-width: 260px; border-radius: 8px; display: block; background: #000; }
         .media-msg audio { max-width: 260px; display: block; }
-
-        /* Whiteboard thumbnail */
-        .wb-msg-wrap {
-            background: #fff; border-radius: 8px; padding: 8px;
-            border: 1px solid rgba(0,0,0,0.08); display: inline-block;
-        }
-        .wb-msg-wrap .wb-label {
-            font-size: 12px; color: #555; margin-bottom: 6px;
-            display: block; font-weight: 600;
-        }
-        .wb-thumb {
-            max-width: 240px; border-radius: 6px; cursor: pointer;
-            display: block; border: 1px solid #ddd;
-        }
-
-        /* ============================================================
-           POLL
-           ============================================================ */
+        .wb-msg-wrap { background: #fff; border-radius: 8px; padding: 8px; border: 1px solid rgba(0,0,0,0.08); display: inline-block; }
+        .wb-msg-wrap .wb-label { font-size: 12px; color: #555; margin-bottom: 6px; display: block; font-weight: 600; }
+        .wb-thumb { max-width: 240px; border-radius: 6px; cursor: pointer; display: block; border: 1px solid #ddd; }
         .poll-msg {
-            background: #fff; border-radius: 10px; padding: 14px;
-            min-width: 260px; max-width: 340px;
-            border: 1px solid rgba(0,0,0,0.08);
+            background: #fff; border-radius: 10px; padding: 14px; min-width: 260px;
+            max-width: 340px; border: 1px solid rgba(0,0,0,0.08);
             box-shadow: 0 1px 3px rgba(0,0,0,0.08);
         }
-        body.dark-mode .poll-msg {
-            background: #1f2c33; border-color: #2a3942; color: #e9edef;
-        }
+        body.dark-mode .poll-msg { background: #1f2c33; border-color: #2a3942; color: #e9edef; }
         .poll-msg .poll-q {
-            font-weight: 700; font-size: 15px; margin-bottom: 12px;
-            color: var(--wa-teal); display: flex;
-            align-items: center; gap: 6px; flex-wrap: wrap;
+            font-weight: 700; font-size: 15px; margin-bottom: 12px; color: var(--wa-teal);
+            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
         }
         .poll-msg .poll-q .poll-badge {
             font-size: 10px; background: var(--wa-teal); color: white;
@@ -563,49 +362,31 @@
         }
         .poll-opt {
             display: block; padding: 10px 12px; border-radius: 8px;
-            border: 1.5px solid var(--msg-search-bg);
-            margin-bottom: 8px; cursor: pointer;
-            position: relative; overflow: hidden;
-            transition: all 0.2s; background: var(--card-bg);
-            color: var(--text-color);
+            border: 1.5px solid var(--msg-search-bg); margin-bottom: 8px;
+            cursor: pointer; position: relative; overflow: hidden;
+            transition: all 0.2s; background: var(--card-bg); color: var(--text-color);
         }
         .poll-opt:hover { border-color: var(--wa-teal); }
-        .poll-opt.voted {
-            border-color: var(--wa-teal);
-            background: rgba(18,140,126,0.06);
-        }
+        .poll-opt.voted { border-color: var(--wa-teal); background: rgba(18,140,126,0.06); }
         .poll-opt .poll-bar {
             position: absolute; top: 0; left: 0; height: 100%;
-            background: rgba(18,140,126,0.18);
-            transition: width 0.4s ease; z-index: 0;
+            background: rgba(18,140,126,0.18); transition: width 0.4s ease; z-index: 0;
         }
         body.dark-mode .poll-opt .poll-bar { background: rgba(0,168,132,0.25); }
         .poll-opt .poll-opt-content {
-            position: relative; z-index: 1;
-            display: flex; justify-content: space-between;
-            align-items: center; gap: 10px;
+            position: relative; z-index: 1; display: flex;
+            justify-content: space-between; align-items: center; gap: 10px;
         }
         .poll-opt .poll-opt-text {
-            font-size: 14px; font-weight: 500;
-            display: flex; align-items: center; gap: 6px;
-            word-break: break-word;
+            font-size: 14px; font-weight: 500; display: flex;
+            align-items: center; gap: 6px; word-break: break-word;
         }
-        .poll-opt .poll-opt-count {
-            font-size: 12px; font-weight: 700;
-            color: var(--wa-teal); flex-shrink: 0;
-        }
-        .poll-opt.voted .poll-opt-text::before {
-            content: '✓'; color: var(--wa-teal); font-weight: 800;
-        }
+        .poll-opt .poll-opt-count { font-size: 12px; font-weight: 700; color: var(--wa-teal); flex-shrink: 0; }
+        .poll-opt.voted .poll-opt-text::before { content: '✓'; color: var(--wa-teal); font-weight: 800; }
         .poll-total {
             font-size: 12px; color: #888; margin-top: 8px;
-            display: flex; justify-content: space-between;
-            align-items: center;
+            display: flex; justify-content: space-between; align-items: center;
         }
-
-        /* ============================================================
-           CHAT FOOTER
-           ============================================================ */
         .chat-footer {
             background: #f0f0f0; padding: 10px 15px;
             display: flex; align-items: center; gap: 10px;
@@ -613,65 +394,45 @@
         body.dark-mode .chat-footer { background: #182229; }
         .chat-footer input[type="text"] {
             margin: 0; background: var(--card-bg); border: none;
-            border-radius: 20px; padding: 10px 20px;
-            color: var(--text-color); flex: 1; min-width: 0;
+            border-radius: 20px; padding: 10px 20px; color: var(--text-color);
+            flex: 1; min-width: 0;
         }
         .chat-footer input[type="text"]:focus { outline: none; }
-
-        /* Beautiful plus button */
         .plus-container { position: relative; flex-shrink: 0; }
         #plus-btn {
             width: 44px; height: 44px; border-radius: 50%;
             background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%);
-            color: white; border: none; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            padding: 0; margin: 0;
+            color: white; border: none; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; padding: 0; margin: 0;
             transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s;
-            box-shadow: 0 3px 10px rgba(18,140,126,0.4);
-            position: relative;
+            box-shadow: 0 3px 10px rgba(18,140,126,0.4); position: relative;
         }
         #plus-btn::before {
             content: ""; position: absolute; inset: 0; border-radius: 50%;
             background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4) 0%, transparent 55%);
             pointer-events: none;
         }
-        #plus-btn svg {
-            width: 22px; height: 22px; fill: currentColor;
-            transition: transform 0.3s; pointer-events: none;
-        }
-        #plus-btn:hover {
-            transform: translateY(-2px) scale(1.05);
-            box-shadow: 0 6px 16px rgba(18,140,126,0.55);
-        }
-        #plus-btn.open {
-            background: linear-gradient(135deg, #d32f2f 0%, #e74c3c 100%);
-        }
+        #plus-btn svg { width: 22px; height: 22px; fill: currentColor; transition: transform 0.3s; pointer-events: none; }
+        #plus-btn:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 6px 16px rgba(18,140,126,0.55); }
+        #plus-btn.open { background: linear-gradient(135deg, #d32f2f 0%, #e74c3c 100%); }
         #plus-btn.open svg { transform: rotate(135deg); }
-
         .plus-menu {
-            position: absolute; bottom: 58px; left: 0;
-            background: var(--card-bg); border: 1px solid #ccc;
-            border-radius: 14px; width: 230px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.22);
-            z-index: 120; padding: 8px 0;
+            position: absolute; bottom: 58px; left: 0; background: var(--card-bg);
+            border: 1px solid #ccc; border-radius: 14px; width: 230px;
+            box-shadow: 0 8px 28px rgba(0,0,0,0.22); z-index: 120; padding: 8px 0;
             animation: plusMenuPop 0.18s ease; overflow: hidden;
         }
-        @keyframes plusMenuPop {
-            from { opacity: 0; transform: translateY(8px) scale(0.96); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
-        }
+        @keyframes plusMenuPop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
         body.dark-mode .plus-menu { border-color: #374248; }
         .plus-menu .menu-opt {
-            display: flex; align-items: center; gap: 12px;
-            padding: 11px 18px; color: var(--text-color);
-            cursor: pointer; font-size: 14px; font-weight: 500;
+            display: flex; align-items: center; gap: 12px; padding: 11px 18px;
+            color: var(--text-color); cursor: pointer; font-size: 14px; font-weight: 500;
         }
         .plus-menu .menu-opt:hover { background: var(--msg-search-bg); }
         .plus-menu .menu-opt .m-icon {
             width: 30px; height: 30px; border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            font-size: 15px; flex-shrink: 0;
-            background: var(--msg-search-bg);
+            font-size: 15px; flex-shrink: 0; background: var(--msg-search-bg);
         }
         .plus-menu .menu-opt:nth-child(1) .m-icon { background: #e8f5e9; }
         .plus-menu .menu-opt:nth-child(2) .m-icon { background: #e3f2fd; }
@@ -679,106 +440,67 @@
         .plus-menu .menu-opt:nth-child(4) .m-icon { background: #fce4ec; }
         .plus-menu .menu-opt:nth-child(5) .m-icon { background: #ede7f6; }
         .plus-menu .menu-opt:nth-child(6) .m-icon { background: #e0f7fa; }
-
-        /* Beautiful send button */
         .send-icon-btn {
             width: 44px; height: 44px; border-radius: 50%;
             background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%);
-            color: white; border: none; cursor: pointer;
-            display: flex; align-items: center; justify-content: center;
-            padding: 0; margin: 0; flex-shrink: 0;
-            transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s;
-            box-shadow: 0 3px 10px rgba(18,140,126,0.4);
-            position: relative;
+            color: white; border: none; cursor: pointer; display: flex;
+            align-items: center; justify-content: center; padding: 0; margin: 0;
+            flex-shrink: 0; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s;
+            box-shadow: 0 3px 10px rgba(18,140,126,0.4); position: relative;
         }
         .send-icon-btn::before {
             content: ""; position: absolute; inset: 0; border-radius: 50%;
             background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4) 0%, transparent 55%);
             pointer-events: none;
         }
-        .send-icon-btn svg {
-            width: 20px; height: 20px; fill: currentColor;
-            transform: translateX(-1px); pointer-events: none;
-        }
-        .send-icon-btn:hover:not(:disabled) {
-            transform: translateY(-2px) scale(1.06);
-            box-shadow: 0 6px 16px rgba(18,140,126,0.55);
-        }
-        .send-icon-btn:disabled {
-            background: #bbb; cursor: not-allowed; box-shadow: none;
-        }
-
-        /* Media preview area */
+        .send-icon-btn svg { width: 20px; height: 20px; fill: currentColor; transform: translateX(-1px); pointer-events: none; }
+        .send-icon-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); box-shadow: 0 6px 16px rgba(18,140,126,0.55); }
+        .send-icon-btn:disabled { background: #bbb; cursor: not-allowed; box-shadow: none; }
         .media-preview-area {
             padding: 10px 15px 6px; background: #f0f0f0;
             border-top: 1px solid rgba(0,0,0,0.06);
-            display: flex; align-items: flex-start;
-            gap: 10px; flex-wrap: wrap;
+            display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
         }
-        body.dark-mode .media-preview-area {
-            background: #182229; border-top-color: #222e35;
-        }
+        body.dark-mode .media-preview-area { background: #182229; border-top-color: #222e35; }
         .media-preview-item {
-            position: relative; background: var(--card-bg);
-            border-radius: 10px; padding: 8px;
-            display: flex; align-items: center; gap: 10px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            border: 1px solid rgba(0,0,0,0.06); max-width: 100%;
+            position: relative; background: var(--card-bg); border-radius: 10px;
+            padding: 8px; display: flex; align-items: center; gap: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.06);
+            max-width: 100%;
         }
         .media-preview-item .mp-thumb {
             width: 56px; height: 56px; border-radius: 6px;
             object-fit: cover; flex-shrink: 0; background: #000;
         }
-        .media-preview-item .mp-info {
-            display: flex; flex-direction: column; gap: 2px; min-width: 0;
-        }
+        .media-preview-item .mp-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .media-preview-item .mp-name {
             font-size: 13px; font-weight: 600; color: var(--text-color);
-            max-width: 180px; overflow: hidden;
-            text-overflow: ellipsis; white-space: nowrap;
+            max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .media-preview-item .mp-size { font-size: 11px; color: #888; }
         .media-preview-item .mp-remove {
-            position: absolute; top: -6px; right: -6px;
-            width: 22px; height: 22px; border-radius: 50%;
-            background: #d32f2f; color: white;
-            border: 2px solid var(--card-bg);
-            cursor: pointer; padding: 0;
-            font-size: 14px; line-height: 1;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .mp-caption-hint {
-            font-size: 12px; color: #888;
-            width: 100%; padding: 0 4px;
-        }
-
-        /* ============================================================
-           INCOMING CALL POPUP
-           ============================================================ */
-        #incoming-call-popup {
-            position: fixed; top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.7);
-            z-index: 200; display: flex;
+            position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
+            border-radius: 50%; background: #d32f2f; color: white;
+            border: 2px solid var(--card-bg); cursor: pointer; padding: 0;
+            font-size: 14px; line-height: 1; display: flex;
             align-items: center; justify-content: center;
-            animation: fadeIn 0.3s ease;
+        }
+        .mp-caption-hint { font-size: 12px; color: #888; width: 100%; padding: 0 4px; }
+        #incoming-call-popup {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); z-index: 200; display: flex;
+            align-items: center; justify-content: center; animation: fadeIn 0.3s ease;
         }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         .incoming-call-card {
-            background: var(--card-bg); border-radius: 20px;
-            padding: 40px 30px; text-align: center;
-            max-width: 350px; width: 90%;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-            animation: scaleIn 0.3s ease;
+            background: var(--card-bg); border-radius: 20px; padding: 40px 30px;
+            text-align: center; max-width: 350px; width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: scaleIn 0.3s ease;
         }
-        @keyframes scaleIn {
-            from { transform: scale(0.8); opacity: 0; }
-            to { transform: scale(1); opacity: 1; }
-        }
+        @keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         .incoming-call-card .call-group-avatar {
-            width: 100px; height: 100px; border-radius: 50%;
-            object-fit: cover; margin-bottom: 20px;
-            border: 4px solid var(--wa-teal);
+            width: 100px; height: 100px; border-radius: 50%; object-fit: cover;
+            margin-bottom: 20px; border: 4px solid var(--wa-teal);
         }
         .incoming-call-card h2 { margin: 0 0 10px; color: var(--wa-teal); }
         .incoming-call-card p { margin: 0 0 20px; }
@@ -791,198 +513,115 @@
         .btn-join:hover { background: #1da851; }
         .btn-reject { background: #d32f2f; color: white; }
         .btn-reject:hover { background: #b71c1c; }
-
-        /* ============================================================
-           RECORDING INDICATOR
-           ============================================================ */
         #recording-indicator {
-            position: fixed; bottom: 90px; left: 50%;
-            transform: translateX(-50%);
-            background: #d32f2f; color: white;
-            padding: 12px 22px; border-radius: 30px; z-index: 600;
-            display: flex; align-items: center; gap: 12px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.35);
-            font-weight: 600; font-size: 14px;
+            position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+            background: #d32f2f; color: white; padding: 12px 22px;
+            border-radius: 30px; z-index: 600; display: flex;
+            align-items: center; gap: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-weight: 600; font-size: 14px;
         }
         #recording-indicator .rec-dot {
             width: 12px; height: 12px; border-radius: 50%;
             background: white; animation: rec-pulse 1s infinite;
         }
-        @keyframes rec-pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
-        }
+        @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
         #recording-indicator button {
             background: white; color: #d32f2f; border: none;
-            padding: 6px 14px; border-radius: 20px;
-            font-weight: 600; cursor: pointer; width: auto; font-size: 13px;
+            padding: 6px 14px; border-radius: 20px; font-weight: 600;
+            cursor: pointer; width: auto; font-size: 13px;
         }
         #recording-indicator button.cancel { background: #333; color: #fff; }
-
-        /* ============================================================
-           IMAGE PREVIEW
-           ============================================================ */
         #image-preview-modal { z-index: 450; background: rgba(0,0,0,0.85); }
-        #image-preview-modal img {
-            max-width: 92vw; max-height: 92vh;
-            border-radius: 6px;
-        }
-
-        /* ============================================================
-           WHITEBOARD
-           ============================================================ */
+        #image-preview-modal img { max-width: 92vw; max-height: 92vh; border-radius: 6px; }
         #whiteboard-modal { z-index: 9995; }
         #whiteboard-window {
-            background: var(--card-bg); border-radius: 12px;
-            width: 96%; max-width: 1500px; height: 90vh;
-            display: flex; flex-direction: column; overflow: hidden;
-            box-shadow: 0 12px 45px rgba(0,0,0,0.45);
-            transition: all 0.25s;
+            background: var(--card-bg); border-radius: 12px; width: 96%;
+            max-width: 1500px; height: 90vh; display: flex; flex-direction: column;
+            overflow: hidden; box-shadow: 0 12px 45px rgba(0,0,0,0.45); transition: all 0.25s;
         }
-        #whiteboard-window.wb-fullscreen {
-            width: 100vw; max-width: none;
-            height: 100vh; border-radius: 0;
-        }
+        #whiteboard-window.wb-fullscreen { width: 100vw; max-width: none; height: 100vh; border-radius: 0; }
         .wb-toolbar {
-            display: flex; align-items: center; gap: 4px;
-            padding: 8px 12px; background: var(--wa-dark-green);
-            color: white; flex-wrap: wrap; overflow-x: auto;
+            display: flex; align-items: center; gap: 4px; padding: 8px 12px;
+            background: var(--wa-dark-green); color: white; flex-wrap: wrap; overflow-x: auto;
         }
         .wb-toolbar .wb-title {
             font-weight: 700; margin-right: 8px; font-size: 15px;
-            white-space: nowrap; overflow: hidden;
-            text-overflow: ellipsis; max-width: 180px; padding: 0 6px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            max-width: 180px; padding: 0 6px;
         }
         .wb-toolbar button {
-            background: rgba(255,255,255,0.12); border: none;
-            color: white; padding: 6px 9px; border-radius: 6px;
-            cursor: pointer; font-size: 14px; margin: 0; width: auto;
-            display: inline-flex; align-items: center; justify-content: center;
-            min-width: 34px; height: 34px;
+            background: rgba(255,255,255,0.12); border: none; color: white;
+            padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 14px;
+            margin: 0; width: auto; display: inline-flex; align-items: center;
+            justify-content: center; min-width: 34px; height: 34px;
         }
         .wb-toolbar button:hover { background: rgba(255,255,255,0.28); }
-        .wb-toolbar button.active {
-            background: var(--wa-light-green); color: #000; font-weight: 700;
-        }
-        .wb-toolbar .wb-divider {
-            width: 1px; height: 24px;
-            background: rgba(255,255,255,0.25); margin: 0 4px;
-        }
+        .wb-toolbar button.active { background: var(--wa-light-green); color: #000; font-weight: 700; }
+        .wb-toolbar .wb-divider { width: 1px; height: 24px; background: rgba(255,255,255,0.25); margin: 0 4px; }
         .wb-toolbar input[type="color"] {
             width: 34px; height: 34px; padding: 2px;
-            border: none; border-radius: 6px;
-            background: transparent; cursor: pointer;
+            border: none; border-radius: 6px; background: transparent; cursor: pointer;
         }
-        .wb-toolbar input[type="range"] {
-            width: 80px; margin: 0; accent-color: var(--wa-light-green);
-        }
-        .wb-canvas-wrap {
-            flex: 1; position: relative;
-            background: #fff; overflow: hidden;
-        }
+        .wb-toolbar input[type="range"] { width: 80px; margin: 0; accent-color: var(--wa-light-green); }
+        .wb-canvas-wrap { flex: 1; position: relative; background: #fff; overflow: hidden; }
         #wb-canvas { display: block; touch-action: none; }
-
-        /* ============================================================
-           TOGGLE SWITCH (dark mode)
-           ============================================================ */
         .toggle-row {
-            display: flex; justify-content: space-between;
-            align-items: center; gap: 12px;
-            padding: 10px 0; margin-top: 18px;
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 12px; padding: 10px 0; margin-top: 18px;
             font-size: 15px; cursor: pointer; user-select: none;
         }
         .toggle-row > span:first-child { flex: 1; line-height: 1.4; }
         .switch {
-            position: relative; display: inline-block;
-            width: 46px; height: 24px;
+            position: relative; display: inline-block; width: 46px; height: 24px;
             flex-shrink: 0; cursor: pointer;
         }
-        .switch input {
-            opacity: 0; width: 0; height: 0;
-            position: absolute; pointer-events: none;
-        }
+        .switch input { opacity: 0; width: 0; height: 0; position: absolute; pointer-events: none; }
         .switch .slider {
             position: absolute; cursor: pointer; inset: 0;
-            background-color: #bbb; border-radius: 24px;
-            transition: background-color 0.25s;
+            background-color: #bbb; border-radius: 24px; transition: background-color 0.25s;
         }
         .switch .slider::before {
-            content: ""; position: absolute;
-            height: 18px; width: 18px; left: 3px; top: 3px;
-            background-color: #fff; border-radius: 50%;
-            transition: transform 0.25s;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+            content: ""; position: absolute; height: 18px; width: 18px;
+            left: 3px; top: 3px; background-color: #fff; border-radius: 50%;
+            transition: transform 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
         .switch input:checked + .slider { background-color: var(--wa-teal); }
         .switch input:checked + .slider::before { transform: translateX(22px); }
-
-        /* ============================================================
-           ✅ GALENE MEETING ROOM (NEW)
-           ============================================================ */
         #meeting-room-panel {
-            position: fixed; inset: 0; z-index: 9990;
-            background: rgba(0,0,0,0.92);
-            display: flex; flex-direction: column;
-            animation: fadeIn 0.25s ease;
+            position: fixed; inset: 0; z-index: 9990; background: rgba(0,0,0,0.92);
+            display: flex; flex-direction: column; animation: fadeIn 0.25s ease;
         }
-        #meeting-room-panel.fullscreen-mode #meeting-room-header {
-            padding: 6px 12px;
-        }
+        #meeting-room-panel.fullscreen-mode #meeting-room-header { padding: 6px 12px; }
         #meeting-room-header {
-            background: var(--wa-dark-green); color: white;
-            padding: 10px 16px;
-            display: flex; align-items: center;
-            justify-content: space-between; gap: 10px;
-            flex-shrink: 0;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            background: var(--wa-dark-green); color: white; padding: 10px 16px;
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 10px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
         }
         #meeting-room-header .live-dot {
             width: 10px; height: 10px; border-radius: 50%;
-            background: #25D366; flex-shrink: 0;
-            animation: rec-pulse 1s infinite;
+            background: #25D366; flex-shrink: 0; animation: rec-pulse 1s infinite;
         }
         #meeting-room-status {
-            font-size: 12px; opacity: 0.75;
-            white-space: nowrap; overflow: hidden;
-            text-overflow: ellipsis;
+            font-size: 12px; opacity: 0.75; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis;
         }
-        #meeting-room-frame-wrap {
-            flex: 1; position: relative;
-            background: #000; overflow: hidden;
-        }
-        #meeting-room-iframe {
-            position: absolute; inset: 0;
-            width: 100%; height: 100%; border: none;
-        }
+        #meeting-room-frame-wrap { flex: 1; position: relative; background: #000; overflow: hidden; }
+        #meeting-room-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
         .meeting-action-btn {
-            background: rgba(255,255,255,0.15); border: none;
-            color: white; padding: 8px 14px;
-            border-radius: 8px; cursor: pointer;
-            font-size: 13px; font-weight: 600;
-            margin: 0; width: auto;
+            background: rgba(255,255,255,0.15); border: none; color: white;
+            padding: 8px 14px; border-radius: 8px; cursor: pointer;
+            font-size: 13px; font-weight: 600; margin: 0; width: auto;
         }
         .meeting-action-btn:hover { background: rgba(255,255,255,0.25); }
         .meeting-end-btn {
-            background: #d32f2f; border: none;
-            color: white; padding: 8px 16px;
-            border-radius: 8px; cursor: pointer;
-            font-size: 13px; font-weight: 700;
-            margin: 0; width: auto;
+            background: #d32f2f; border: none; color: white; padding: 8px 16px;
+            border-radius: 8px; cursor: pointer; font-size: 13px;
+            font-weight: 700; margin: 0; width: auto;
         }
         .meeting-end-btn:hover { background: #b71c1c; }
-
-        /* ============================================================
-           MOBILE
-           ============================================================ */
         @media (max-width: 768px) {
-            .sidebar {
-                width: 100%; position: absolute;
-                height: 100%; left: 0; top: 0; z-index: 2;
-            }
-            .main-content {
-                width: 100%; position: absolute;
-                height: 100%; left: 0; top: 0; z-index: 1;
-            }
+            .sidebar { width: 100%; position: absolute; height: 100%; left: 0; top: 0; z-index: 2; }
+            .main-content { width: 100%; position: absolute; height: 100%; left: 0; top: 0; z-index: 1; }
             #app-layout.chat-open .sidebar { transform: translateX(-100%); }
             #app-layout.chat-open .main-content { z-index: 3; }
             .back-btn { display: inline-block; }
@@ -993,9 +632,7 @@
             #call-btn-mobile { display: flex !important; }
             .mobile-options-btn { display: inline-flex; }
             .chat-footer { padding: 8px 10px; gap: 6px; }
-            .chat-footer input[type="text"] {
-                padding: 9px 14px; font-size: 15px;
-            }
+            .chat-footer input[type="text"] { padding: 9px 14px; font-size: 15px; }
             #plus-btn { width: 40px; height: 40px; }
             #plus-btn svg { width: 20px; height: 20px; }
             .send-icon-btn { width: 40px; height: 40px; }
@@ -1004,9 +641,7 @@
             .poll-msg { min-width: 200px; max-width: 82vw; }
             .media-preview-item .mp-name { max-width: 120px; }
             #meeting-room-header { padding: 8px 10px; }
-            .meeting-action-btn, .meeting-end-btn {
-                padding: 6px 10px; font-size: 12px;
-            }
+            .meeting-action-btn, .meeting-end-btn { padding: 6px 10px; font-size: 12px; }
         }
         @media (min-width: 769px) {
             #call-btn-mobile { display: none; }
@@ -1014,72 +649,126 @@
             .group-gear-btn { width: 44px; height: 44px; }
             .group-gear-btn svg { width: 24px; height: 24px; }
         }
-
-        /* ============================================================
-           STEP 2: SIGNUP USERNAME FIELD
-           ============================================================ */
-        .signup-username-hint {
-            font-size: 12px;
-            color: #888;
-            margin: -10px 0 12px 4px;
-            line-height: 1.4;
-        }
+        .signup-username-hint { font-size: 12px; color: #888; margin: -10px 0 12px 4px; line-height: 1.4; }
         .signup-username-hint strong { color: var(--wa-teal); }
-        #signup-username {
-            text-transform: lowercase;
-        }
-
-        /* ============================================================
-           ✅ TURNSTILE WIDGET SPACING
-           ============================================================ */
-        .cf-turnstile {
-            margin: 0 auto 15px auto;
-            display: flex;
-            justify-content: center;
-        }
+        #signup-username { text-transform: lowercase; }
+        .cf-turnstile { margin: 0 auto 15px auto; display: flex; justify-content: center; }
     </style>
 </head>
 <body>
     <!-- ============================================================
-         AUTH SCREEN
+         AUTH SCREEN (4 views)
          ============================================================ -->
     <div id="auth-container">
+        <!-- STEP 0: LOGIN -->
         <div id="login-form">
             <h3 style="color: var(--wa-dark-green); text-align:center;">Login to MyClassroom</h3>
             <input type="email" id="login-email" placeholder="Email">
             <input type="password" id="login-password" placeholder="Password">
-            <!-- ✅ Cloudflare Turnstile (Login) -->
+            <div style="text-align:right; margin:-8px 0 12px 0;">
+                <a href="javascript:void(0);" onclick="forgotPassword()"
+                   style="font-size:13px; color:var(--wa-teal); text-decoration:none;">Forgot password?</a>
+            </div>
             <div class="cf-turnstile"
                  data-sitekey="0x4AAAAAAHLPXq9VTEGhN9Ry"
                  data-callback="onTurnstileSuccess"
                  data-expired-callback="onTurnstileExpired"
                  data-theme="light"></div>
-            <button type="button" onclick="loginUser()" style="background: var(--wa-teal); border:none; width:100%;">Login</button>
-            <p style="text-align: center; margin-top: 15px;">Don't have an account? <a href="javascript:void(0);" onclick="toggleAuthForms(true)">Sign Up</a></p>
+            <button type="button" onclick="loginUser()"
+                    style="background: var(--wa-teal); border:none; width:100%;">Login</button>
+            <p style="text-align: center; margin-top: 15px;">
+                Don't have an account?
+                <a href="javascript:void(0);" onclick="showSignupStep(1)">Sign Up</a>
+            </p>
         </div>
+
+        <!-- STEP 1: SIGNUP - BASIC INFO -->
         <div id="signup-form" class="hidden">
             <h3 style="color: var(--wa-dark-green); text-align:center;">Create Account</h3>
             <input type="text" id="signup-name" placeholder="Full Name">
-            <!-- ✅ STEP 2: Username field -->
             <input type="text" id="signup-username"
                    placeholder="Username (a-z, 0-9, -)"
                    autocapitalize="off" autocorrect="off" spellcheck="false">
             <p class="signup-username-hint">
-                🔗 তোমার website হবে: <strong><span id="signup-username-preview">username</span>.mycls.top</strong>
+                🔗 Your website: <strong><span id="signup-username-preview">username</span>.mycls.top</strong>
             </p>
-            <!-- ✅ END STEP 2 -->
             <input type="email" id="signup-email" placeholder="Email">
             <input type="password" id="signup-password" placeholder="Password">
             <input type="password" id="signup-confirm-password" placeholder="Confirm Password">
-            <label style="font-size: 14px; margin-bottom: 15px;">Profile Picture: <input type="file" id="signup-avatar" accept="image/*"></label>
-            <!-- ✅ Cloudflare Turnstile (Sign Up) -->
+            <label style="font-size: 14px; margin-bottom: 15px;">Profile Picture:
+                <input type="file" id="signup-avatar" accept="image/*">
+            </label>
             <div class="cf-turnstile"
                  data-sitekey="0x4AAAAAAHLPXq9VTEGhN9Ry"
                  data-callback="onTurnstileSuccess"
                  data-expired-callback="onTurnstileExpired"
                  data-theme="light"></div>
-            <button type="button" onclick="registerUser()" style="background: var(--wa-teal); border:none; width:100%;">Register</button>
-            <p style="text-align: center; margin-top: 15px;">Already have an account? <a href="javascript:void(0);" onclick="toggleAuthForms(false)">Login</a></p>
+            <button type="button" onclick="registerUser()"
+                    style="background: var(--wa-teal); border:none; width:100%;">Create Account →</button>
+            <p style="text-align: center; margin-top: 15px;">
+                Already have an account?
+                <a href="javascript:void(0);" onclick="showSignupStep(0)">Login</a>
+            </p>
+        </div>
+
+        <!-- STEP 2: OTP VERIFICATION -->
+        <div id="signup-otp-form" class="hidden">
+            <h3 style="color: var(--wa-dark-green); text-align:center;">✉️ Verify Your Email</h3>
+            <p style="text-align:center; font-size:14px; margin-bottom:15px; color:var(--text-color);">
+                We sent a 6-digit OTP code to:<br><strong id="otp-email-display"></strong>
+            </p>
+            <input type="text" id="otp-input" placeholder="Enter 6-digit OTP"
+                   inputmode="numeric" maxlength="10" autocomplete="one-time-code"
+                   oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();verifySignupOTP();}"
+                   style="text-align:center; font-size:20px; letter-spacing:4px; font-weight:700;">
+            <button type="button" onclick="verifySignupOTP()"
+                    style="background: var(--wa-teal); border:none; width:100%;">Verify OTP →</button>
+            <p style="text-align: center; margin-top: 15px; font-size: 13px;">
+                Didn't receive? <a href="javascript:void(0);" onclick="resendOTP()">Resend OTP</a>
+            </p>
+            <p style="text-align: center; margin-top: 8px; font-size: 12px;">
+                <a href="javascript:void(0);" onclick="showSignupStep(1)">← Back to Sign Up</a>
+            </p>
+        </div>
+
+        <!-- STEP 3: PROFILE COMPLETION -->
+        <div id="signup-profile-form" class="hidden">
+            <h3 style="color: var(--wa-dark-green); text-align:center;">📝 Complete Your Profile</h3>
+            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">Gender:</label>
+            <div style="display:flex; gap:15px; margin-bottom:18px; flex-wrap:wrap; color:var(--text-color);">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-gender" value="male" style="width:auto; margin:0;"> Male</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-gender" value="female" style="width:auto; margin:0;"> Female</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-gender" value="third" style="width:auto; margin:0;"> Third Gender</label>
+            </div>
+            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">Role:</label>
+            <div style="display:flex; gap:15px; margin-bottom:18px; flex-wrap:wrap; color:var(--text-color);">
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-role" value="teacher" style="width:auto; margin:0;"> Teacher</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-role" value="student" style="width:auto; margin:0;"> Student</label>
+                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
+                    <input type="radio" name="signup-role" value="both" style="width:auto; margin:0;"> Both</label>
+            </div>
+            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">
+                About Yourself
+                <span style="font-weight:400; font-size:12px; opacity:0.7;">(minimum 10 words)</span>:
+            </label>
+            <textarea id="signup-about" placeholder="Tell us about yourself..."
+                      style="width:100%; min-height:90px; padding:10px; border-radius:8px; border:1px solid #ccc; font-family:inherit; margin-bottom:15px; background:var(--msg-search-bg); color:var(--text-color);"></textarea>
+            <label style="display:flex; align-items:flex-start; gap:8px; margin-bottom:15px; font-size:13px; color:var(--text-color);">
+                <input type="checkbox" id="signup-terms" style="width:auto; margin:3px 0 0 0;">
+                <span>I agree to the
+                    <a href="javascript:void(0);" onclick="showTermsModal()" style="color:var(--wa-teal);">Terms &amp; Conditions</a>
+                    and
+                    <a href="javascript:void(0);" onclick="showTermsModal()" style="color:var(--wa-teal);">Privacy Policy</a>
+                </span>
+            </label>
+            <button type="button" onclick="completeSignup()"
+                    style="background: var(--wa-light-green); border:none; width:100%; font-weight:bold; color:#000;">✓ Complete Account</button>
         </div>
     </div>
 
@@ -1110,7 +799,6 @@
             </div>
         </header>
 
-        <!-- Notification panel -->
         <div id="notification-panel" class="hidden"
              style="position:absolute;right:20px;top:65px;background:var(--card-bg);border:1px solid #ccc;border-radius:12px;width:340px;box-shadow:0 4px 15px rgba(0,0,0,0.15);z-index:100;padding:15px;">
             <h6 style="color:var(--wa-teal);margin-top:0;margin-bottom:12px;font-weight:700;border-bottom:1px solid var(--msg-search-bg);padding-bottom:8px;">📊 Pending Join Requests</h6>
@@ -1120,9 +808,6 @@
         </div>
 
         <div id="app-layout">
-            <!-- ================================================
-                 SIDEBAR
-                 ================================================ -->
             <div class="sidebar">
                 <div class="sidebar-top">
                     <h3>Chats</h3>
@@ -1140,9 +825,6 @@
                 </div>
             </div>
 
-            <!-- ================================================
-                 MAIN CONTENT
-                 ================================================ -->
             <div class="main-content" id="chat-main-view">
                 <div id="no-group-selected">
                     <div>
@@ -1152,7 +834,6 @@
                 </div>
 
                 <div id="active-classroom" class="hidden">
-                    <!-- Chat header -->
                     <div class="chat-header">
                         <div style="display:flex;align-items:center;gap:10px;">
                             <button class="back-btn" onclick="backToGroupList()">⬅️</button>
@@ -1222,13 +903,9 @@
                         </div>
                     </div>
 
-                    <!-- Chat messages -->
                     <div class="chat-box" id="chat-messages"></div>
-
-                    <!-- Media preview area (hidden until file picked) -->
                     <div id="media-preview-area" class="media-preview-area hidden"></div>
 
-                    <!-- Chat footer -->
                     <div class="chat-footer">
                         <div class="plus-container">
                             <button id="plus-btn" onclick="togglePlusMenu(event)" title="Attach">
@@ -1259,8 +936,6 @@
     <!-- ============================================================
          MODALS
          ============================================================ -->
-
-    <!-- Create Group -->
     <div id="create-group-modal" class="modal-overlay hidden">
         <div class="custom-modal">
             <h4>Create New Classroom</h4>
@@ -1274,7 +949,6 @@
         </div>
     </div>
 
-    <!-- Group Members -->
     <div id="group-members-modal" class="modal-overlay hidden">
         <div class="custom-modal">
             <h4>Classroom Members</h4>
@@ -1287,7 +961,6 @@
         </div>
     </div>
 
-    <!-- Profile Settings -->
     <div id="profile-settings-modal" class="modal-overlay hidden">
         <div class="custom-modal">
             <h4>Profile Settings</h4>
@@ -1307,7 +980,6 @@
         </div>
     </div>
 
-    <!-- Group Settings -->
     <div id="group-settings-modal" class="modal-overlay hidden">
         <div class="custom-modal">
             <h4>Classroom Settings</h4>
@@ -1328,7 +1000,6 @@
         </div>
     </div>
 
-    <!-- Member Profile Popup -->
     <div id="member-profile-popup" class="modal-overlay hidden" onclick="closeMemberProfile()">
         <div class="custom-modal member-profile-popup-content" onclick="event.stopPropagation();">
             <img id="popup-member-avatar" class="large-avatar" src="" onclick="openFullScreenPreview(this.src)">
@@ -1345,7 +1016,6 @@
         </div>
     </div>
 
-    <!-- Leave Group -->
     <div id="leave-group-modal" class="modal-overlay hidden">
         <div class="custom-modal" style="text-align:center;">
             <h4>Leave Group</h4>
@@ -1357,7 +1027,6 @@
         </div>
     </div>
 
-    <!-- Add Student -->
     <div id="add-student-modal" class="modal-overlay hidden" style="z-index:470;">
         <div class="custom-modal" style="max-width:420px;text-align:center;padding:30px 24px;">
             <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--wa-teal) 0%,var(--wa-light-green) 100%);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 22px rgba(18,140,126,0.35);">
@@ -1379,7 +1048,6 @@
         </div>
     </div>
 
-    <!-- Whiteboard Name Prompt -->
     <div id="wb-name-modal" class="modal-overlay hidden" style="z-index:450;">
         <div class="custom-modal" style="max-width:400px;">
             <h4>🖌️ New Whiteboard</h4>
@@ -1391,7 +1059,6 @@
         </div>
     </div>
 
-    <!-- Poll Create -->
     <div id="poll-create-modal" class="modal-overlay hidden" style="z-index:460;">
         <div class="custom-modal" style="max-width:520px;">
             <h4>📊 Create Poll</h4>
@@ -1408,7 +1075,6 @@
         </div>
     </div>
 
-    <!-- Edit Message -->
     <div id="edit-message-modal" class="modal-overlay hidden" style="z-index:470;">
         <div class="custom-modal" style="max-width:480px;">
             <h4>✏️ Edit Message</h4>
@@ -1421,7 +1087,6 @@
         </div>
     </div>
 
-    <!-- Incoming Call Popup -->
     <div id="incoming-call-popup" class="hidden">
         <div class="incoming-call-card">
             <img id="call-group-avatar" class="call-group-avatar" src="">
@@ -1434,22 +1099,42 @@
         </div>
     </div>
 
-    <!-- Image Preview -->
     <div id="image-preview-modal" class="modal-overlay hidden" onclick="closeImagePreview()">
         <img id="image-preview-img" alt="preview" onclick="event.stopPropagation();">
     </div>
 
-    <!-- ============================================================
-         WHITEBOARD (FULL MODAL)
-         ============================================================ -->
-    <div id="whiteboard-modal" class="modal-overlay hidden">
-<div id="whiteboard-window">
-    <div id="live-wb-info" style="display:none;background:linear-gradient(135deg,#128C7E,#25D366);color:white;padding:10px 16px;font-size:14px;font-weight:600;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
-        <span>👀 You're viewing the teacher's live whiteboard</span>
-        <button onclick="hideLiveWBForStudent()" style="background:white;color:#128C7E;border:none;padding:6px 14px;border-radius:16px;font-weight:700;cursor:pointer;font-size:12px;margin:0;width:auto;">Hide</button>
+    <!-- ✅ Terms & Conditions Modal -->
+    <div id="terms-modal" class="modal-overlay hidden" onclick="closeTermsModal()">
+        <div class="custom-modal" style="max-width:620px; max-height:82vh; overflow-y:auto;" onclick="event.stopPropagation();">
+            <h4>📜 Terms &amp; Conditions</h4>
+            <div style="font-size:14px; line-height:1.7; color:var(--text-color);">
+                <p><strong>Last updated:</strong> 31 December, 2026</p>
+                <p><strong>1. Account Terms:</strong> You must provide accurate information when creating an account. Fake emails or impersonation will result in account termination.</p>
+                <p><strong>2. Age Requirement:</strong> Users under 13 must have parental consent to create an account.</p>
+                <p><strong>3. Content Policy:</strong> No obscene, violent, racist, religiously offensive, or bullying content is permitted. Violations will lead to permanent account suspension.</p>
+                <p><strong>4. Personal Data:</strong> We collect your name, email, profile picture, gender, role, and "About Yourself" — used only for platform functionality. We never sell your data to third parties.</p>
+                <p><strong>5. Classroom Data:</strong> Your classrooms, messages, whiteboards, polls, and media are stored on Supabase servers. Leaving a classroom or deleting your account removes that data.</p>
+                <p><strong>6. Account Suspension:</strong> We reserve the right to suspend or terminate accounts that violate these terms at any time.</p>
+                <p><strong>7. Disclaimer:</strong> MyClassroom is an educational platform. Content taught here is not a substitute for official curriculum. Use at your own responsibility.</p>
+                <p><strong>8. Contact:</strong> For questions, reach us via <a href="https://haqqul.vercel.app" target="_blank" style="color:var(--wa-teal);">Admin Support</a>.</p>
+                <hr style="margin:15px 0; border-color:var(--msg-search-bg);">
+                <p style="font-size:12px; opacity:0.7;">These terms may be updated at any time. Major changes will be communicated via email.</p>
+            </div>
+            <div class="modal-buttons">
+                <button onclick="closeTermsModal()" style="background:var(--wa-teal); border:none; color:white;">Close</button>
+            </div>
+        </div>
     </div>
-    <div class="wb-toolbar">
-        <span class="wb-title" id="wb-title-label">Whiteboard</span>
+
+    <!-- WHITEBOARD -->
+    <div id="whiteboard-modal" class="modal-overlay hidden">
+        <div id="whiteboard-window">
+            <div id="live-wb-info" style="display:none;background:linear-gradient(135deg,#128C7E,#25D366);color:white;padding:10px 16px;font-size:14px;font-weight:600;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
+                <span>👀 You're viewing the teacher's live whiteboard</span>
+                <button onclick="hideLiveWBForStudent()" style="background:white;color:#128C7E;border:none;padding:6px 14px;border-radius:16px;font-weight:700;cursor:pointer;font-size:12px;margin:0;width:auto;">Hide</button>
+            </div>
+            <div class="wb-toolbar">
+                <span class="wb-title" id="wb-title-label">Whiteboard</span>
                 <button id="wb-tool-select" onclick="wbSetTool('select')" title="Select / Move (V)">🖱️</button>
                 <button id="wb-tool-pen" class="active" onclick="wbSetTool('pen')" title="Pen (P)">✏️</button>
                 <button id="wb-tool-highlighter" onclick="wbSetTool('highlighter')" title="Highlighter (M)">🖍️</button>
@@ -1484,9 +1169,6 @@
         </div>
     </div>
 
-    <!-- ============================================================
-         RECORDING INDICATOR
-         ============================================================ -->
     <div id="recording-indicator" class="hidden">
         <span class="rec-dot"></span>
         <span>Recording...</span>
@@ -1494,9 +1176,6 @@
         <button class="cancel" onclick="cancelAudioRecording()">Cancel</button>
     </div>
 
-    <!-- ============================================================
-         ✅ GALENE MEETING ROOM PANEL (NEW)
-         ============================================================ -->
     <div id="meeting-room-panel" class="hidden">
         <div id="meeting-room-header">
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
@@ -1505,24 +1184,19 @@
                 <span id="meeting-room-status"></span>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
-<button class="meeting-action-btn" onclick="toggleMeetingFullscreen()" id="meeting-fs-btn">⛶ Full</button>
-<button class="meeting-action-btn" onclick="handleWBButton()" id="meeting-wb-btn" style="display:none;">🖌️ Whiteboard</button>
-<button class="meeting-end-btn" onclick="endLiveClass()" id="meeting-end-btn" style="display:none;">End Class</button>
-<button class="meeting-action-btn" onclick="leaveMeetingRoom()" id="meeting-leave-btn" style="display:none;">Leave</button>
+                <button class="meeting-action-btn" onclick="toggleMeetingFullscreen()" id="meeting-fs-btn">⛶ Full</button>
+                <button class="meeting-action-btn" onclick="handleWBButton()" id="meeting-wb-btn" style="display:none;">🖌️ Whiteboard</button>
+                <button class="meeting-end-btn" onclick="endLiveClass()" id="meeting-end-btn" style="display:none;">End Class</button>
+                <button class="meeting-action-btn" onclick="leaveMeetingRoom()" id="meeting-leave-btn" style="display:none;">Leave</button>
             </div>
         </div>
         <div id="meeting-room-frame-wrap">
-            <iframe
-                id="meeting-room-iframe"
-                allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
-                allowfullscreen
-            ></iframe>
+            <iframe id="meeting-room-iframe"
+                    allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
+                    allowfullscreen></iframe>
         </div>
     </div>
 
-    <!-- ============================================================
-         SCRIPTS
-         ============================================================ -->
     <script src="app.js"></script>
     <script>
         /* ==========================================
@@ -1553,21 +1227,39 @@
         }
 
         /* ============================================================
-           STEP 2: USERNAME FIELD — Live preview + registerUser override
+           ✅ NEW 3-STEP SIGNUP FLOW (form → OTP → profile)
            ============================================================ */
 
-        // 1. Live username preview (lowercase, strip invalid chars)
+        // Live username preview
         document.getElementById('signup-username')?.addEventListener('input', function () {
             this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
             const pv = document.getElementById('signup-username-preview');
             if (pv) pv.textContent = this.value || 'username';
         });
 
-        // 2. Override registerUser from app.js
-        //    IMPORTANT: validation is OUTSIDE the try/finally block so
-        //    that validation failures DO NOT clear the Turnstile token.
+        window.forgotPassword = function () {
+            window.location.href = 'https://haqqul.pro.bd';
+        };
+
+        window.showSignupStep = function (step) {
+            if (step === 3) {
+                // Force hide app — app.js's showApp() may have run after SIGNED_IN
+                document.getElementById('app-container').classList.add('hidden');
+                document.getElementById('auth-container').classList.remove('hidden');
+            }
+            document.getElementById('login-form').classList.toggle('hidden', step !== 0);
+            document.getElementById('signup-form').classList.toggle('hidden', step !== 1);
+            document.getElementById('signup-otp-form').classList.toggle('hidden', step !== 2);
+            document.getElementById('signup-profile-form').classList.toggle('hidden', step !== 3);
+            if (step === 2) {
+                const email = sessionStorage.getItem('signup_email') || '';
+                const emailDisplay = document.getElementById('otp-email-display');
+                if (emailDisplay) emailDisplay.textContent = email;
+                setTimeout(() => document.getElementById('otp-input')?.focus(), 150);
+            }
+        };
+
         window.registerUser = async function () {
-            // ✅ CAPTCHA gate
             if (!window.captchaToken) {
                 alert('⚠️ Please complete the captcha verification first.');
                 return;
@@ -1587,16 +1279,22 @@
             const confirmPassword = confirmEl ? confirmEl.value : '';
             const avatarFile = avatarEl && avatarEl.files[0];
 
-            // ─── Validation (OUTSIDE try/finally → token NOT reset) ───
+            // Validation (outside try/finally → token NOT reset)
             if (!name || !email || !password) return alert("Please fill all required fields!");
             if (password !== confirmPassword) return alert("Passwords don't match!");
             if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(username)) {
                 return alert("Username: 3–30 characters, only a-z, 0-9, and -");
             }
 
-            // ─── Real API calls begin — token WILL be consumed ───
+            // Check username availability
             try {
-                // Avatar upload (if any)
+                const { data: existing } = await supabaseClient
+                    .from('mycls_sites').select('username').eq('username', username).maybeSingle();
+                if (existing) return alert(`❌ "${username}.mycls.top" already taken. Try another username.`);
+            } catch (e) { /* ignore lookup errors */ }
+
+            try {
+                // Upload avatar (optional)
                 let avatarUrl = "https://placehold.co/150";
                 if (avatarFile) {
                     const filePath = `avatars/${Date.now()}_${avatarFile.name}`;
@@ -1607,59 +1305,148 @@
                         .getPublicUrl(filePath).data.publicUrl;
                 }
 
-                // Signup (with CAPTCHA token)
+                // Signup — with onboarding_complete: false
                 const { data, error: signUpErr } = await supabaseClient.auth.signUp({
                     email, password,
                     options: {
-                        data: { name, avatar_url: avatarUrl, username },
+                        data: {
+                            name,
+                            avatar_url: avatarUrl,
+                            username,
+                            onboarding_complete: false
+                        },
                         captchaToken: window.captchaToken
                     }
                 });
                 if (signUpErr) return alert(signUpErr.message);
                 if (!data.user) return alert("Signup failed. Please try again.");
 
-                // Claim subdomain in mycls_sites
-                const { error: siteErr } = await supabaseClient
-                    .from('mycls_sites')
-                    .insert({ user_id: data.user.id, username });
+                // Store state in sessionStorage for steps 2 & 3
+                sessionStorage.setItem('signup_email', email);
+                sessionStorage.setItem('signup_username', username);
+                sessionStorage.setItem('signup_avatar', avatarUrl);
+                sessionStorage.setItem('signup_name', name);
 
-                if (siteErr) {
-                    if (siteErr.code === '23505') {
-                        return alert(`❌ "${username}.mycls.top" আগেই নেওয়া হয়েছে।\nঅন্য username চেষ্টা করো।`);
-                    }
-                    if (siteErr.message.toLowerCase().includes('reserved')) {
-                        return alert(`❌ "${username}" reserved name।\nঅন্য নাম নাও।`);
-                    }
-                    return alert(`Account তৈরি হয়েছে, কিন্তু username save হয়নি: ${siteErr.message}\n\nআবার login করে editor থেকে username set করো।`);
+                // If a session already exists (autoconfirm), skip OTP
+                if (data.session) {
+                    showSignupStep(3);
+                } else {
+                    showSignupStep(2);
                 }
-
-                alert(`✅ Account তৈরি সফল!\n\n🎉 তোমার website: ${username}.mycls.top\n\nসরাসরি login করো।`);
-                if (typeof toggleAuthForms === 'function') toggleAuthForms(false);
             } finally {
-                // ✅ Token used or signup attempted → reset widget
                 resetTurnstile();
             }
         };
 
+        window.verifySignupOTP = async function () {
+            const otp = (document.getElementById('otp-input').value || '').trim();
+            if (!otp) return alert('Please enter the OTP code.');
+            const email = sessionStorage.getItem('signup_email');
+            if (!email) return alert('Session expired. Please restart signup.');
+
+            try {
+                const { data, error } = await supabaseClient.auth.verifyOtp({
+                    email, token: otp, type: 'signup'
+                });
+                if (error) return alert('❌ ' + error.message);
+
+                // On success — show profile completion step
+                showSignupStep(3);
+            } catch (e) {
+                alert('OTP verification failed: ' + e.message);
+            }
+        };
+
+        window.resendOTP = async function () {
+            const email = sessionStorage.getItem('signup_email');
+            if (!email) return alert('No signup in progress. Please restart.');
+            const { error } = await supabaseClient.auth.resend({ type: 'signup', email });
+            if (error) return alert(error.message);
+            alert('✅ A new OTP code has been sent to your email.');
+        };
+
+        window.completeSignup = async function () {
+            const gender = document.querySelector('input[name="signup-gender"]:checked')?.value;
+            const role = document.querySelector('input[name="signup-role"]:checked')?.value;
+            const about = (document.getElementById('signup-about').value || '').trim();
+            const termsChecked = document.getElementById('signup-terms').checked;
+
+            if (!gender) return alert('Please select your gender.');
+            if (!role) return alert('Please select your role.');
+            const wordCount = about.split(/\s+/).filter(w => w.length > 0).length;
+            if (wordCount < 10) return alert(`Please write at least 10 words about yourself (currently ${wordCount}).`);
+            if (!termsChecked) return alert('You must accept the Terms & Conditions to continue.');
+
+            try {
+                const { data: { user: authUser } } = await supabaseClient.auth.getUser();
+                if (!authUser) return alert('Session expired. Please log in again.');
+
+                const now = new Date().toISOString();
+
+                // Update user metadata
+                const { error: authErr } = await supabaseClient.auth.updateUser({
+                    data: {
+                        gender, role, about,
+                        terms_accepted: true,
+                        terms_accepted_at: now,
+                        onboarding_complete: true
+                    }
+                });
+                if (authErr) return alert('Update failed: ' + authErr.message);
+
+                // Pull username/name/avatar from metadata (with sessionStorage fallback)
+                const meta = authUser.user_metadata || {};
+                const username = meta.username || sessionStorage.getItem('signup_username');
+                const name = meta.name || sessionStorage.getItem('signup_name');
+                const avatarUrl = meta.avatar_url || sessionStorage.getItem('signup_avatar') || 'https://placehold.co/150';
+                const email = authUser.email || '';
+
+                // Upsert profile
+                const { error: profErr } = await supabaseClient.from('profiles').upsert({
+                    id: authUser.id,
+                    name, avatar_url: avatarUrl, email,
+                    gender, role, about,
+                    terms_accepted: true,
+                    terms_accepted_at: now
+                }, { onConflict: 'id' });
+                if (profErr) console.warn('Profile upsert warning:', profErr.message);
+
+                // Claim subdomain (may fail with 23505 if collision)
+                if (username) {
+                    const { error: siteErr } = await supabaseClient
+                        .from('mycls_sites')
+                        .insert({ user_id: authUser.id, username });
+                    if (siteErr) {
+                        if (siteErr.code === '23505') {
+                            alert(`❌ "${username}.mycls.top" was just taken by someone else.\nPlease pick a different username later from your profile settings.`);
+                        } else {
+                            console.warn('Subdomain claim warning:', siteErr.message);
+                        }
+                    }
+                }
+
+                alert(`✅ Account created successfully!\n\n🎉 Your site: ${username}.mycls.top`);
+                sessionStorage.removeItem('signup_email');
+                sessionStorage.removeItem('signup_username');
+                sessionStorage.removeItem('signup_avatar');
+                sessionStorage.removeItem('signup_name');
+                location.reload();
+            } catch (e) {
+                alert('Completion failed: ' + e.message);
+            }
+        };
+
+        window.showTermsModal = function () {
+            document.getElementById('terms-modal').classList.remove('hidden');
+        };
+        window.closeTermsModal = function () {
+            document.getElementById('terms-modal').classList.add('hidden');
+        };
+
         /* ============================================================
            ✅ LOGIN — CAPTCHA-SAFE WRAPPER AROUND app.js loginUser()
-           ------------------------------------------------------------
-           NOTE (for app.js):
-           app.js-এর loginUser() ফাংশনের ভেতরে supabase লগইন কলটি এভাবে হতে হবে —
-             supabaseClient.auth.signInWithPassword({
-                 email, password,
-                 options: { captchaToken: window.captchaToken }
-             });
-           ------------------------------------------------------------
-           IMPORTANT: We DO NOT reset Turnstile inside the finally block
-           because app.js's loginUser() may fail on client-side validation
-           (empty email/password, wrong format, etc.) WITHOUT consuming the
-           captcha token. Resetting there would make the user re-solve the
-           captcha every time they make a typo.
-           Instead, we reset on SIGNED_IN via onAuthStateChange below.
            ============================================================ */
         const __origLoginUser = window.loginUser;
-
         window.loginUser = async function () {
             if (!window.captchaToken) {
                 alert('⚠️ Please complete the captcha verification first.');
@@ -1669,89 +1456,58 @@
                 console.warn('[MyClassroom] app.js-এ loginUser() পাওয়া যায়নি।');
                 return;
             }
-            // No finally-reset here — see note above.
             return await __origLoginUser.apply(this, arguments);
         };
 
         /* ============================================================
            STEP 3: SSO AUTHORIZE ENDPOINT
-           Handles ?sso_authorize=1 — creates one-time code + redirects
            ============================================================ */
-        (function() {
+        (function () {
             'use strict';
-
             const params = new URLSearchParams(window.location.search);
             if (params.get('sso_authorize') !== '1') return;
-
             const redirectUri = params.get('redirect_uri');
             const state = params.get('state');
-
             if (!redirectUri || !state) {
                 document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ Invalid SSO request</h2>';
                 return;
             }
-
-            // Save pending SSO (resumed after login if needed)
             sessionStorage.setItem('__sso_pending', JSON.stringify({ redirectUri, state }));
-
-            // Clean URL so refresh doesn't retrigger authorize
-            try { window.history.replaceState({}, '', window.location.pathname); } catch(e) {}
-
-            // If already logged in → complete immediately
+            try { window.history.replaceState({}, '', window.location.pathname); } catch (e) {}
             (async () => {
                 const { data: { session } } = await supabaseClient.auth.getSession();
                 if (session) await window.__ssoComplete(redirectUri, state);
             })();
         })();
 
-        // Lock to prevent double-execution
         let __ssoInProgress = false;
-
-        window.__ssoComplete = async function(redirectUri, state) {
+        window.__ssoComplete = async function (redirectUri, state) {
             if (__ssoInProgress) return;
             __ssoInProgress = true;
-
             try {
                 const { data: { session } } = await supabaseClient.auth.getSession();
                 if (!session) {
-                    // Not logged in — save pending, wait for login
                     sessionStorage.setItem('__sso_pending', JSON.stringify({ redirectUri, state }));
                     __ssoInProgress = false;
                     return;
                 }
-
-                // Verify redirect_uri against whitelist
                 const { data: client, error: whitelistErr } = await supabaseClient
-                    .from('sso_clients')
-                    .select('id, redirect_uri')
-                    .eq('redirect_uri', redirectUri)
-                    .maybeSingle();
-
+                    .from('sso_clients').select('id, redirect_uri')
+                    .eq('redirect_uri', redirectUri).maybeSingle();
                 if (whitelistErr || !client) {
                     document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ Untrusted redirect_uri</h2>';
                     return;
                 }
-
-                // Create one-time code (2 min TTL)
                 const code = crypto.randomUUID();
                 const expires = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-
                 const { error } = await supabaseClient.from('sso_codes').insert({
-                    code,
-                    user_id: session.user.id,
-                    redirect_uri: redirectUri,
-                    state,
-                    expires_at: expires
+                    code, user_id: session.user.id, redirect_uri: redirectUri, state, expires_at: expires
                 });
-
                 if (error) {
                     document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ SSO failed: ' + error.message + '</h2>';
                     return;
                 }
-
                 sessionStorage.removeItem('__sso_pending');
-
-                // Redirect back to editor with code
                 window.location.href = redirectUri + '?code=' + encodeURIComponent(code) + '&state=' + encodeURIComponent(state);
             } catch (e) {
                 console.error('SSO error:', e);
@@ -1759,25 +1515,38 @@
             }
         };
 
-        // ✅ Auth state change handler:
-        //    - Reset Turnstile on SIGNED_IN (after a real successful login/signup)
-        //    - Resume pending SSO
+        /* ============================================================
+           ✅ AUTH STATE CHANGE HANDLER
+           - Onboarding check — force step 3 if incomplete
+           - Reset Turnstile on SIGNED_IN
+           - Resume pending SSO
+           ============================================================ */
         supabaseClient.auth.onAuthStateChange((event, session) => {
-            // Only reset when we actually had a captcha token used
+            // ✅ Onboarding check — force step 3 if incomplete
+            if (event === 'SIGNED_IN' && session?.user) {
+                const meta = session.user.user_metadata || {};
+                if (meta.onboarding_complete === false) {
+                    document.getElementById('app-container').classList.add('hidden');
+                    document.getElementById('auth-container').classList.remove('hidden');
+                    if (typeof showSignupStep === 'function') showSignupStep(3);
+                }
+            }
+
+            // ✅ Reset Turnstile after real login
             if (event === 'SIGNED_IN' && window.captchaToken) {
                 console.log('[Auth] SIGNED_IN — resetting Turnstile');
                 window.captchaToken = null;
                 resetTurnstile();
             }
 
-            // Resume SSO if pending
+            // ✅ Resume SSO if pending
             if (!session) return;
             const pending = sessionStorage.getItem('__sso_pending');
             if (!pending) return;
             try {
                 const { redirectUri, state } = JSON.parse(pending);
                 window.__ssoComplete(redirectUri, state);
-            } catch(e) {
+            } catch (e) {
                 console.error('SSO resume failed:', e);
             }
         });
