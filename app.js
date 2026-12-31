@@ -2015,3 +2015,63 @@ window.addEventListener('message', (event) => {
         sessionStorage.removeItem('galene_student_token');
     }
 });
+
+
+
+
+/* ============================================================
+   ✅ CAPTCHA PATCH — paste at the very bottom of app.js
+   ------------------------------------------------------------
+   Supabase CAPTCHA protection applies to login AND signup.
+   This patch auto-injects window.captchaToken into the
+   auth calls so the existing loginUser() / registerUser()
+   work without any modification.
+   ============================================================ */
+(function () {
+    const auth = supabaseClient.auth;
+    if (auth.__captchaPatched) return;
+    auth.__captchaPatched = true;
+
+    /* ---- Patch signInWithPassword ---- */
+    const _signIn = auth.signInWithPassword.bind(auth);
+    auth.signInWithPassword = function (creds, ...rest) {
+        if (window.captchaToken && (!creds.options || !creds.options.captchaToken)) {
+            creds = {
+                ...creds,
+                options: { ...(creds.options || {}), captchaToken: window.captchaToken }
+            };
+            console.log('[CaptchaPatch] → injected captchaToken into signInWithPassword');
+        }
+        return _signIn(creds, ...rest);
+    };
+
+    /* ---- Patch signUp ---- */
+    const _signUp = auth.signUp.bind(auth);
+    auth.signUp = function (creds, ...rest) {
+        const opts = creds.options || {};
+        if (window.captchaToken && !opts.captchaToken) {
+            creds = {
+                ...creds,
+                options: { ...opts, captchaToken: window.captchaToken }
+            };
+            console.log('[CaptchaPatch] → injected captchaToken into signUp');
+        }
+        return _signUp(creds, ...rest);
+    };
+
+    console.log('[CaptchaPatch] ✅ Supabase auth patched — captchaToken will auto-inject.');
+})();
+
+/* ---- Reset Turnstile widget after a real login succeeds ---- */
+supabaseClient.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_IN' && window.captchaToken) {
+        window.captchaToken = null;
+        try {
+            if (window.turnstile && typeof window.turnstile.reset === 'function') {
+                window.turnstile.reset();
+            }
+        } catch (e) { /* ignore */ }
+        console.log('[CaptchaPatch] 🔄 Turnstile reset after SIGNED_IN');
+    }
+});
+
