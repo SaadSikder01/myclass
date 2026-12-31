@@ -9,51 +9,19 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-    <!-- ============================================================
-         ✅ CLOUDFLARE TURNSTILE HELPERS — MUST BE BEFORE TURNSTILE
-         ============================================================ -->
+    <!-- Turnstile helpers -->
     <script>
         window.captchaToken = null;
-        window.onTurnstileSuccess = function (token) {
-            console.log('[Turnstile] ✅ Token received:', token ? token.slice(0, 12) + '...' : '(empty)');
-            window.captchaToken = token;
-        };
-        window.onTurnstileExpired = function () {
-            console.log('[Turnstile] ⚠️ Token expired / reset');
-            window.captchaToken = null;
-        };
+        window.onTurnstileSuccess = t => { window.captchaToken = t; };
+        window.onTurnstileExpired  = () => { window.captchaToken = null; };
         window.resetTurnstile = function () {
             window.captchaToken = null;
-            try {
-                if (window.turnstile && typeof window.turnstile.reset === 'function') {
-                    window.turnstile.reset();
-                    console.log('[Turnstile] 🔄 Widget reset');
-                }
-            } catch (e) {
-                console.error('[Turnstile] reset failed:', e);
-                try {
-                    document.querySelectorAll('.cf-turnstile').forEach(function (el) {
-                        var wid = el.getAttribute('data-widget-id');
-                        if (wid) { try { window.turnstile.reset(wid); } catch (err) {} }
-                    });
-                } catch (e2) {}
-            }
+            try { if (window.turnstile) window.turnstile.reset(); } catch (e) {}
         };
-        setTimeout(function () {
-            if (!window.turnstile) {
-                console.warn('[Turnstile] ⚠️ Script not loaded — check adblocker/firewall for challenges.cloudflare.com');
-            } else {
-                var n = document.querySelectorAll('.cf-turnstile').length;
-                console.log('[Turnstile] Widgets in DOM:', n, '| API ready:', !!window.turnstile);
-            }
-        }, 4000);
     </script>
-
-    <!-- ✅ Cloudflare Turnstile (CAPTCHA) -->
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
     <style>
-        /* ========== THEME VARIABLES ========== */
         :root {
             --wa-dark-green: #075E54; --wa-teal: #128C7E; --wa-light-green: #25D366;
             --wa-bg: #f0f2f5; --wa-chat-bg: #efeae2; --wa-bubble-me: #dcf8c6; --wa-bubble-them: #ffffff;
@@ -64,1104 +32,973 @@
             --wa-chat-bg: #0b141a; --wa-bubble-me: #005c4b; --wa-bubble-them: #202c33;
             --msg-search-bg: #2a3942; --text-color: #e9edef; --card-bg: #111b21;
         }
+        * { box-sizing: border-box; }
         body.container {
-            max-width: 100%; padding: 0; margin: 0; background-color: var(--wa-bg);
+            max-width: 100%; padding: 0; margin: 0; background: var(--wa-bg);
             height: 100vh; display: flex; flex-direction: column;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: var(--text-color); transition: background 0.3s, color 0.3s;
+            color: var(--text-color); transition: background .3s, color .3s;
         }
         .hidden { display: none !important; }
+
+        /* ============ AUTH PAGE ============ */
         #auth-container {
-            max-width: 450px; margin: 60px auto; padding: 20px;
-            background: white; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            position: fixed; inset: 0; display: grid; grid-template-columns: 1.2fr 1fr;
+            background: linear-gradient(135deg, #075E54 0%, #128C7E 50%, #25D366 100%);
+            overflow: hidden; z-index: 1000;
         }
+        .auth-hero {
+            position: relative; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; padding: 40px; color: #fff;
+            overflow: hidden;
+        }
+        .auth-hero::before {
+            content: ''; position: absolute; width: 500px; height: 500px;
+            background: radial-gradient(circle, rgba(255,255,255,.13), transparent 70%);
+            border-radius: 50%; top: -150px; left: -150px;
+            animation: heroFloat 9s ease-in-out infinite;
+        }
+        .auth-hero::after {
+            content: ''; position: absolute; width: 300px; height: 300px;
+            background: radial-gradient(circle, rgba(255,255,255,.08), transparent 70%);
+            border-radius: 50%; bottom: -80px; right: -80px;
+            animation: heroFloat 11s ease-in-out infinite reverse;
+        }
+        @keyframes heroFloat {
+            0%,100% { transform: translate(0,0) scale(1); }
+            50%     { transform: translate(40px,30px) scale(1.08); }
+        }
+        .hero-brand { font-size: 44px; font-weight: 800; letter-spacing: -1px; margin: 0 0 8px; z-index: 2; }
+        .hero-tagline { font-size: 16px; opacity: .9; margin-bottom: 36px; z-index: 2; }
+        .hero-stage {
+            position: relative; width: 100%; max-width: 480px; height: 300px; z-index: 2;
+        }
+        /* floating icons */
+        .float-item {
+            position: absolute; font-size: 36px; opacity: .95;
+            animation: floatUp 6s ease-in-out infinite;
+            filter: drop-shadow(0 6px 12px rgba(0,0,0,.25));
+        }
+        @keyframes floatUp {
+            0%,100% { transform: translateY(0) rotate(-6deg); }
+            50%     { transform: translateY(-22px) rotate(6deg); }
+        }
+        /* students row */
+        .students-row {
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 18px; align-items: flex-end;
+        }
+        .student {
+            font-size: 56px; animation: bounce 2.2s ease-in-out infinite;
+            filter: drop-shadow(0 8px 14px rgba(0,0,0,.3));
+        }
+        .student:nth-child(2) { animation-delay: .3s; }
+        .student:nth-child(3) { animation-delay: .6s; }
+        .student:nth-child(4) { animation-delay: .9s; }
+        @keyframes bounce {
+            0%,100% { transform: translateY(0) scale(1); }
+            50%     { transform: translateY(-14px) scale(1.05); }
+        }
+        /* science bubbles */
+        .bubble {
+            position: absolute; border-radius: 50%;
+            background: rgba(255,255,255,.25); border: 2px solid rgba(255,255,255,.5);
+            animation: bubbleRise 4s ease-in infinite;
+        }
+        @keyframes bubbleRise {
+            0%   { transform: translateY(0) scale(.6); opacity: 0; }
+            20%  { opacity: .9; }
+            100% { transform: translateY(-180px) scale(1.4); opacity: 0; }
+        }
+        /* book flip */
+        .book { position: absolute; font-size: 40px; animation: bookFlip 3.2s ease-in-out infinite; }
+        @keyframes bookFlip {
+            0%,100% { transform: rotateY(0deg); }
+            50%     { transform: rotateY(180deg); }
+        }
+        /* worker hammer */
+        .worker { position: absolute; font-size: 40px; animation: hammer 1.2s ease-in-out infinite; }
+        @keyframes hammer {
+            0%,100% { transform: rotate(-12deg); }
+            50%     { transform: rotate(14deg); }
+        }
+        .auth-brand-strip {
+            position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+            color: rgba(255,255,255,.85); font-size: 12px; letter-spacing: 2px;
+            text-transform: uppercase; z-index: 2;
+        }
+        .auth-forms {
+            background: #fff; display: flex; flex-direction: column;
+            justify-content: center; padding: 50px 60px; overflow-y: auto;
+        }
+        body.dark-mode .auth-forms { background: #111b21; color: #e9edef; }
+        .auth-forms h2 { font-size: 26px; margin: 0 0 24px; color: var(--wa-dark-green); }
+        body.dark-mode .auth-forms h2 { color: #00a884; }
+        .auth-forms input, .auth-forms select, .auth-forms textarea {
+            width: 100%; padding: 10px 12px; border: 1px solid #d0d7de;
+            border-radius: 8px; margin-bottom: 12px; font-size: 14px;
+            background: #fff; color: #111;
+        }
+        body.dark-mode .auth-forms input,
+        body.dark-mode .auth-forms select,
+        body.dark-mode .auth-forms textarea {
+            background: #1d2a30; border-color: #2a3942; color: #e9edef;
+        }
+        .auth-forms textarea { resize: vertical; min-height: 60px; font-family: inherit; }
+        .auth-forms label { font-size: 12px; font-weight: 600; color: #555; margin-bottom: 4px; display: block; }
+        body.dark-mode .auth-forms label { color: #aab8c2; }
+        .auth-forms button.primary {
+            width: 100%; background: linear-gradient(135deg, var(--wa-teal), var(--wa-light-green));
+            color: #fff; border: none; padding: 12px; border-radius: 10px;
+            font-weight: 700; cursor: pointer; font-size: 15px; margin-top: 8px;
+            transition: transform .15s, box-shadow .15s;
+        }
+        .auth-forms button.primary:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(18,140,126,.4); }
+        .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: #666; }
+        body.dark-mode .auth-switch { color: #aab8c2; }
+        .auth-switch a { color: var(--wa-teal); font-weight: 700; cursor: pointer; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        /* ============ APP ============ */
         #app-container { display: flex; flex-direction: column; height: 100vh; width: 100%; }
         header {
-            background: var(--wa-dark-green); color: white; padding: 10px 20px;
+            background: var(--wa-dark-green); color: #fff; padding: 8px 16px;
             display: flex; justify-content: space-between; align-items: center;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 10;
-            transition: background 0.3s, display 0.3s;
+            box-shadow: 0 2px 8px rgba(0,0,0,.2); z-index: 20;
         }
-        .header-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
-        .settings-dropdown-container { position: relative; }
-        .gear-btn {
-            background: transparent; border: none; padding: 0; font-size: 20px;
-            cursor: pointer; color: white; width: auto; line-height: 1;
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .header-avatar { width: 40px; height: 40px; border-radius: 50%; cursor: pointer; object-fit: cover; border: 2px solid rgba(255,255,255,.4); }
+        .header-name { font-weight: 600; font-size: 15px; }
+        .header-actions { display: flex; align-items: center; gap: 8px; }
+        .header-icon-btn {
+            background: rgba(255,255,255,.15); border: none; color: #fff;
+            width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+            font-size: 18px; display: flex; align-items: center; justify-content: center;
+            position: relative; transition: background .15s;
         }
-        .gear-btn:hover { opacity: 0.8; background: transparent; }
-        .dropdown-menu {
-            position: absolute; right: 0; top: 100%; background: var(--card-bg);
-            border: 1px solid #ccc; border-radius: 8px; width: 180px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.15); z-index: 50; padding: 5px 0; margin-top: 5px;
-        }
-        body.dark-mode .dropdown-menu { border-color: #374248; }
-        .dropdown-menu a {
-            display: block; padding: 8px 15px; color: var(--text-color);
-            text-decoration: none; font-size: 14px;
-        }
-        .dropdown-menu a:hover { background: var(--msg-search-bg); }
+        .header-icon-btn:hover { background: rgba(255,255,255,.28); }
         .my-star-badge {
             display: inline-flex; align-items: center; gap: 3px;
-            background: rgba(255,255,255,0.15); border-radius: 12px;
-            padding: 2px 8px; margin-left: 8px; font-size: 14px; color: #ffd700;
+            background: rgba(255,255,255,.18); border-radius: 12px;
+            padding: 4px 10px; font-size: 13px; color: #ffd700; font-weight: 700;
         }
         .notification-badge {
-            background: var(--wa-light-green); color: white; border-radius: 50%;
-            padding: 2px 7px; font-size: 11px; font-weight: bold;
+            position: absolute; top: -3px; right: -3px; background: var(--wa-light-green);
+            color: #fff; border-radius: 50%; min-width: 18px; height: 18px;
+            font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+            padding: 0 4px; border: 2px solid var(--wa-dark-green);
         }
+        .settings-dropdown-container { position: relative; }
+        .gear-btn { background: rgba(255,255,255,.15); border: none; width: 40px; height: 40px; border-radius: 50%; font-size: 18px; cursor: pointer; color: #fff; }
+        .gear-btn:hover { background: rgba(255,255,255,.28); }
+        .dropdown-menu {
+            position: absolute; right: 0; top: 48px; background: var(--card-bg);
+            border: 1px solid #ccc; border-radius: 10px; width: 200px;
+            box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 50; padding: 6px 0;
+        }
+        body.dark-mode .dropdown-menu { border-color: #374248; }
+        .dropdown-menu a { display: block; padding: 10px 16px; color: var(--text-color); text-decoration: none; font-size: 14px; cursor: pointer; }
+        .dropdown-menu a:hover { background: var(--msg-search-bg); }
+
         #app-layout { display: flex; flex: 1; overflow: hidden; position: relative; }
         .sidebar {
             width: 360px; background: var(--card-bg); border-right: 1px solid #e1e1e1;
-            display: flex; flex-direction: column; transition: all 0.3s; position: relative;
+            display: flex; flex-direction: column; transition: transform .3s;
+            position: relative; flex-shrink: 0;
         }
         body.dark-mode .sidebar { border-right-color: #222e35; }
-        .sidebar-top { padding: 15px 20px 10px; display: flex; justify-content: space-between; align-items: center; }
-        .sidebar-top h3 { margin: 0; font-size: 24px; font-weight: 700; }
+        .sidebar-top { padding: 14px 18px 8px; display: flex; justify-content: space-between; align-items: center; }
+        .sidebar-top h3 { margin: 0; font-size: 22px; font-weight: 700; }
         .add-group-btn {
             width: 40px; height: 40px; border-radius: 50%; background: var(--msg-search-bg);
-            border: none; color: var(--text-color); font-size: 20px; font-weight: bold;
+            border: none; color: var(--text-color); font-size: 20px; font-weight: 700;
             display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
         }
-        .add-group-btn:hover { opacity: 0.9; }
-        .messenger-search-box { padding: 0 20px 15px; border-bottom: 1px solid var(--msg-search-bg); }
-        .search-wrapper {
-            display: flex; background: var(--msg-search-bg); border-radius: 20px;
-            padding: 4px 15px; align-items: center;
-        }
-        .search-wrapper input {
-            background: transparent; border: none; margin: 0; padding: 6px 0;
-            font-size: 14px; color: var(--text-color); flex: 1;
-        }
-        .search-wrapper input:focus { box-shadow: none; outline: none; }
-        .search-wrapper button {
-            background: transparent; border: none; padding: 0 0 0 10px;
-            color: #65676b; font-size: 16px; cursor: pointer; width: auto;
-        }
-        #search-result { padding: 10px 20px; background: var(--card-bg); max-height: 150px; overflow-y: auto; }
-        .chat-list-container { flex: 1; overflow-y: auto; }
-        #my-groups-list { list-style: none; padding: 0; margin: 0; }
-        #my-groups-list li { border-bottom: 1px solid var(--msg-search-bg); }
-        .chat-item {
-            display: flex; align-items: center; padding: 12px 20px;
-            color: var(--text-color); text-decoration: none; cursor: pointer;
-        }
-        .chat-item:hover { background: var(--msg-search-bg); text-decoration: none; }
-        .chat-item-avatar {
-            width: 48px; height: 48px; border-radius: 50%; object-fit: cover;
-            margin-right: 15px; background: #ccc; flex-shrink: 0;
-        }
+        .messenger-search-box { padding: 0 18px 14px; border-bottom: 1px solid var(--msg-search-bg); }
+        .search-wrapper { display: flex; gap: 8px; }
+        .search-wrapper input { flex: 1; margin: 0; padding: 8px 12px; border-radius: 20px; border: 1px solid #d0d7de; background: var(--msg-search-bg); color: var(--text-color); font-size: 13px; }
+        .search-wrapper button { padding: 8px 16px; border-radius: 20px; border: none; background: var(--wa-teal); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+        .search-result { margin-top: 8px; }
+        #my-groups-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+        .chat-item { display: flex; gap: 12px; padding: 12px 18px; text-decoration: none; color: inherit; cursor: pointer; border-bottom: 1px solid var(--msg-search-bg); transition: background .15s; }
+        .chat-item:hover { background: var(--msg-search-bg); }
+        .chat-item-avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
         .chat-item-info { flex: 1; min-width: 0; }
-        .chat-item-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2px; }
-        .chat-item-name {
-            font-weight: 600; font-size: 16px; margin: 0;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .chat-item-time { font-size: 12px; color: #666; flex-shrink: 0; }
-        .chat-item-msg {
-            font-size: 13px; color: #666; margin: 0;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .modal-overlay {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 100;
-        }
-        .custom-modal {
-            background: var(--card-bg); color: var(--text-color); padding: 25px;
-            border-radius: 12px; width: 90%; max-width: 450px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
-        }
-        .custom-modal h4 { margin-top: 0; margin-bottom: 20px; color: var(--wa-teal); font-weight: 700; }
-        .custom-modal input, .custom-modal label { margin-bottom: 15px; color: var(--text-color); }
-        .custom-modal input { background: var(--msg-search-bg); border: 1px solid #ccc; color: var(--text-color); }
-        body.dark-mode .custom-modal input { border-color: #374248; }
-        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 10px; }
-        .modal-buttons button { margin: 0; padding: 8px 20px; font-size: 15px; width: auto; }
-        .member-profile-popup-content { text-align: center; max-width: 350px; }
-        .member-profile-popup-content .large-avatar {
-            width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
-            cursor: pointer; margin-bottom: 15px; border: 3px solid var(--wa-teal);
-        }
-        .member-profile-popup-content h3 { margin: 0 0 5px; font-size: 20px; }
-        .member-profile-popup-content .role-badge-large {
-            display: inline-block; background: #e0f2fe; color: #0369a1;
-            padding: 4px 12px; border-radius: 12px; font-weight: 600; font-size: 13px; margin-top: 8px;
-        }
-        body.dark-mode .member-profile-popup-content .role-badge-large { background: #0369a1; color: #e0f2fe; }
-        .star-section { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-        .star-btn {
-            background: none; border: none; cursor: pointer; font-size: 28px;
-            padding: 4px; line-height: 1; color: #e4b400;
-        }
-        .star-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-        .star-count { font-weight: 600; font-size: 16px; }
-        .member-item {
-            display: flex; align-items: center; justify-content: space-between;
-            padding: 10px 0; border-bottom: 1px solid var(--msg-search-bg);
-        }
-        .member-info { display: flex; align-items: center; gap: 12px; cursor: pointer; }
-        .member-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #ccc; }
-        .member-name { font-weight: 500; font-size: 15px; }
-        .admin-badge {
-            background: #e0f2fe; color: #0369a1; padding: 2px 7px;
-            font-size: 11px; font-weight: bold; border-radius: 4px; margin-left: 5px;
-        }
-        body.dark-mode .admin-badge { background: #0369a1; color: #e0f2fe; }
-        .make-admin-btn {
-            padding: 3px 10px; font-size: 11px; width: auto;
-            background: var(--wa-teal); border: none; border-radius: 4px; color: white; cursor: pointer;
-        }
-        .remove-member-btn {
-            padding: 3px 10px; font-size: 11px; width: auto;
-            background: #d32f2f; border: none; border-radius: 4px; color: white; cursor: pointer;
-        }
-        .main-content {
+        .chat-item-header { display: flex; justify-content: space-between; align-items: center; }
+        .chat-item-name { font-weight: 600; font-size: 15px; }
+        .chat-item-time { font-size: 11px; color: #888; }
+        .chat-item-msg { margin: 2px 0 0; font-size: 13px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        #chat-main-view {
             flex: 1; display: flex; flex-direction: column;
-            background: var(--wa-chat-bg); background-size: cover; background-position: center;
+            background: var(--wa-chat-bg) repeat center/cover;
+            position: relative; overflow: hidden;
         }
         #no-group-selected {
-            display: flex; align-items: center; justify-content: center;
-            flex: 1; color: #777; text-align: center; padding: 20px;
+            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center;
+            color: #667; text-align: center; padding: 40px;
         }
-        #active-classroom { display: flex; flex-direction: column; height: 100%; }
+        #no-group-selected h2 { font-size: 28px; margin: 0 0 8px; }
+        #active-classroom { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         .chat-header {
-            background: #eeeeee; padding: 10px 20px; display: flex;
-            justify-content: space-between; align-items: center;
-            border-bottom: 1px solid #e0e0e0;
+            background: var(--wa-dark-green); color: #fff; padding: 10px 18px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            z-index: 5;
         }
-        body.dark-mode .chat-header { background: #182229; border-bottom-color: #222e35; }
-        .chat-header h4 { margin: 0; font-size: 18px; }
-        .back-btn {
-            display: none; background: transparent; border: none;
-            color: var(--wa-teal); font-size: 16px; font-weight: bold;
-            cursor: pointer; margin-right: 10px; padding: 0; width: auto;
+        body.dark-mode .chat-header { background: #202c33; }
+        .chat-header-title { font-weight: 700; font-size: 16px; }
+        .chat-header-id { font-size: 11px; opacity: .8; }
+        .chat-header-actions { display: flex; gap: 8px; }
+        .chat-header-actions button {
+            background: rgba(255,255,255,.15); border: none; color: #fff;
+            padding: 6px 12px; border-radius: 16px; font-size: 12px; cursor: pointer; font-weight: 600;
         }
-        .group-header-controls { display: flex; align-items: center; gap: 8px; position: relative; }
-        .action-pill {
-            height: 36px; line-height: 36px; padding: 0 14px; font-size: 13px;
-            font-weight: 600; border-radius: 20px; cursor: pointer;
-            display: inline-flex; align-items: center; justify-content: center;
-            gap: 6px; border: none; color: white;
+        .chat-header-actions button:hover { background: rgba(255,255,255,.28); }
+        .chat-header-actions button:disabled { opacity: .4; cursor: not-allowed; }
+        #chat-messages {
+            flex: 1; overflow-y: auto; padding: 18px;
+            display: flex; flex-direction: column; gap: 6px;
         }
-        #toggle-invite-btn {
-            padding: 0 !important; width: 36px !important; height: 36px !important;
-            border-radius: 50% !important;
-            background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%) !important;
-            box-shadow: 0 3px 10px rgba(18,140,126,0.4) !important;
-            display: inline-flex !important; align-items: center !important;
-            justify-content: center !important;
-            transition: transform 0.25s, box-shadow 0.25s !important;
-        }
-        #toggle-invite-btn:hover {
-            transform: translateY(-2px) scale(1.06);
-            box-shadow: 0 6px 16px rgba(18,140,126,0.55) !important;
-        }
-        #share-btn { background: var(--wa-teal); }
-        #call-btn.action-pill { background: #d32f2f; box-shadow: 0 4px 10px rgba(211,47,47,0.4); }
-        #call-btn:hover:not(:disabled) { background: #b71c1c; }
-        #call-btn:disabled { background: #888; cursor: not-allowed; }
-        .call-text { display: none; }
-        .group-gear-btn {
-            background: transparent; border: none; cursor: pointer; color: var(--text-color);
-            border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-            width: 36px; height: 36px; padding: 0;
-        }
-        .group-gear-btn:hover { background: var(--msg-search-bg); }
-        .group-gear-btn svg { width: 20px; height: 20px; pointer-events: none; fill: currentColor; }
-        .mobile-options-btn {
-            display: none; background: var(--wa-teal); border: none; color: white;
-            padding: 6px 12px; border-radius: 20px; font-weight: 600;
-            font-size: 13px; cursor: pointer; align-items: center; gap: 4px;
-        }
-        .mobile-options-dropdown {
-            position: absolute; right: 0; top: 100%; background: var(--card-bg);
-            border: 1px solid #ccc; border-radius: 12px; width: 200px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.15); z-index: 100; padding: 10px 0; margin-top: 8px;
-        }
-        body.dark-mode .mobile-options-dropdown { border-color: #374248; }
-        .mobile-options-dropdown .menu-item {
-            display: flex; align-items: center; gap: 10px; padding: 10px 20px;
-            color: var(--text-color); font-size: 14px; cursor: pointer;
-        }
-        .mobile-options-dropdown .menu-item:hover { background: var(--msg-search-bg); }
-        .mobile-options-dropdown .menu-item svg { width: 18px; height: 18px; fill: currentColor; opacity: 0.8; }
-        .chat-box {
-            flex: 1; overflow-y: auto; padding: 20px;
-            display: flex; flex-direction: column; gap: 10px;
-        }
-        .msg-row { display: flex; width: 100%; margin-bottom: 4px; }
+        .msg-row { display: flex; margin-bottom: 4px; }
         .msg-row.me { justify-content: flex-end; }
         .msg-row.them { justify-content: flex-start; }
         .bubble {
-            max-width: 70%; padding: 8px 14px; border-radius: 8px;
-            box-shadow: 0 1px 1px rgba(0,0,0,0.1); position: relative;
-            font-size: 15px; word-break: break-word; color: #303030;
+            max-width: 75%; padding: 8px 12px 6px; border-radius: 12px;
+            position: relative; box-shadow: 0 1px 2px rgba(0,0,0,.1);
         }
-        .msg-row.me .bubble { background: var(--wa-bubble-me); border-top-right-radius: 0; }
-        .msg-row.them .bubble { background: var(--wa-bubble-them); border-top-left-radius: 0; }
-        body.dark-mode .msg-row.them .bubble, body.dark-mode .msg-row.me .bubble { color: #e9edef; }
-        .bubble .sender-name {
-            font-size: 12px; font-weight: bold; color: var(--wa-teal);
-            margin-bottom: 3px; display: flex; align-items: center;
-            gap: 4px; padding-right: 28px;
-        }
-        .msg-row.me .sender-name { color: #4f772d; }
-        body.dark-mode .msg-row.me .sender-name { color: #86efac; }
-        .msg-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; cursor: pointer; }
-        .sender-name-link { cursor: pointer; }
-        .sender-name-link:hover { text-decoration: underline; }
-        .edited-tag { font-size: 10px; font-weight: 500; opacity: 0.65; margin-left: 5px; font-style: italic; }
-        .deleted-msg-text {
-            font-style: italic; opacity: 0.65; font-size: 14px;
-            display: flex; align-items: center; gap: 5px;
-        }
+        .msg-row.me .bubble { background: var(--wa-bubble-me); border-top-right-radius: 3px; }
+        .msg-row.them .bubble { background: var(--wa-bubble-them); border-top-left-radius: 3px; }
+        .sender-name { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+        .msg-avatar { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; object-fit: cover; }
+        .sender-name-link { font-weight: 600; font-size: 12px; cursor: pointer; color: var(--wa-teal); }
+        .edited-tag { font-size: 10px; color: #888; margin-left: 4px; }
+        .text { font-size: 14px; word-wrap: break-word; white-space: pre-wrap; }
+        .deleted-msg-text { font-size: 13px; font-style: italic; color: #888; }
+        .media-msg img, .media-msg video { max-width: 100%; border-radius: 8px; cursor: pointer; display: block; }
+        .media-msg audio { max-width: 100%; }
         .msg-actions-trigger {
-            position: absolute; top: 3px; right: 3px; width: 22px; height: 22px;
-            border-radius: 50%; background: rgba(0,0,0,0.06);
-            display: none; align-items: center; justify-content: center;
-            cursor: pointer; opacity: 0.7; z-index: 4;
+            position: absolute; top: 4px; right: 4px; width: 22px; height: 22px;
+            border-radius: 50%; background: rgba(0,0,0,.06); display: flex;
+            align-items: center; justify-content: center; cursor: pointer; opacity: 0;
+            transition: opacity .15s;
         }
-        body.dark-mode .msg-actions-trigger { background: rgba(255,255,255,0.1); }
-        .msg-row:hover .msg-actions-trigger { display: flex; }
-        .msg-actions-trigger:hover { opacity: 1; background: rgba(0,0,0,0.15); }
-        .msg-actions-trigger svg { width: 14px; height: 14px; fill: currentColor; }
-        @media (max-width: 768px) { .msg-actions-trigger { display: flex; opacity: 0.55; } }
+        .bubble:hover .msg-actions-trigger { opacity: 1; }
+        .msg-actions-trigger svg { width: 14px; height: 14px; fill: #666; }
+
         .msg-action-menu {
             position: fixed; background: var(--card-bg); border: 1px solid #ccc;
-            border-radius: 10px; box-shadow: 0 8px 28px rgba(0,0,0,0.24);
-            padding: 6px 0; min-width: 200px; z-index: 900; animation: popIn 0.15s ease;
+            border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18);
+            z-index: 9999; min-width: 190px; padding: 6px 0;
         }
         body.dark-mode .msg-action-menu { border-color: #374248; }
-        @keyframes popIn { from { opacity: 0; transform: translateY(-4px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-        .msg-action-menu .ma-item {
-            display: flex; align-items: center; gap: 10px; padding: 11px 16px;
-            cursor: pointer; color: var(--text-color); font-size: 14px; font-weight: 500;
+        .ma-item { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; font-size: 13px; color: var(--text-color); }
+        .ma-item:hover { background: var(--msg-search-bg); }
+        .ma-item.danger { color: #d32f2f; }
+        .ma-item svg { width: 16px; height: 16px; fill: currentColor; }
+
+        .chat-input-area {
+            background: var(--card-bg); padding: 10px 14px;
+            border-top: 1px solid var(--msg-search-bg); position: relative;
         }
-        .msg-action-menu .ma-item:hover { background: var(--msg-search-bg); }
-        .msg-action-menu .ma-item.danger { color: #d32f2f; }
-        .msg-action-menu .ma-item svg { width: 16px; height: 16px; fill: currentColor; opacity: 0.8; flex-shrink: 0; }
-        .media-msg img { max-width: 260px; border-radius: 8px; cursor: pointer; display: block; }
-        .media-msg video { max-width: 260px; border-radius: 8px; display: block; background: #000; }
-        .media-msg audio { max-width: 260px; display: block; }
-        .wb-msg-wrap { background: #fff; border-radius: 8px; padding: 8px; border: 1px solid rgba(0,0,0,0.08); display: inline-block; }
-        .wb-msg-wrap .wb-label { font-size: 12px; color: #555; margin-bottom: 6px; display: block; font-weight: 600; }
-        .wb-thumb { max-width: 240px; border-radius: 6px; cursor: pointer; display: block; border: 1px solid #ddd; }
-        .poll-msg {
-            background: #fff; border-radius: 10px; padding: 14px; min-width: 260px;
-            max-width: 340px; border: 1px solid rgba(0,0,0,0.08);
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-        }
-        body.dark-mode .poll-msg { background: #1f2c33; border-color: #2a3942; color: #e9edef; }
-        .poll-msg .poll-q {
-            font-weight: 700; font-size: 15px; margin-bottom: 12px; color: var(--wa-teal);
-            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-        }
-        .poll-msg .poll-q .poll-badge {
-            font-size: 10px; background: var(--wa-teal); color: white;
-            padding: 2px 7px; border-radius: 8px; font-weight: 600;
-            text-transform: uppercase; letter-spacing: 0.3px;
-        }
-        .poll-opt {
-            display: block; padding: 10px 12px; border-radius: 8px;
-            border: 1.5px solid var(--msg-search-bg); margin-bottom: 8px;
-            cursor: pointer; position: relative; overflow: hidden;
-            transition: all 0.2s; background: var(--card-bg); color: var(--text-color);
-        }
-        .poll-opt:hover { border-color: var(--wa-teal); }
-        .poll-opt.voted { border-color: var(--wa-teal); background: rgba(18,140,126,0.06); }
-        .poll-opt .poll-bar {
-            position: absolute; top: 0; left: 0; height: 100%;
-            background: rgba(18,140,126,0.18); transition: width 0.4s ease; z-index: 0;
-        }
-        body.dark-mode .poll-opt .poll-bar { background: rgba(0,168,132,0.25); }
-        .poll-opt .poll-opt-content {
-            position: relative; z-index: 1; display: flex;
-            justify-content: space-between; align-items: center; gap: 10px;
-        }
-        .poll-opt .poll-opt-text {
-            font-size: 14px; font-weight: 500; display: flex;
-            align-items: center; gap: 6px; word-break: break-word;
-        }
-        .poll-opt .poll-opt-count { font-size: 12px; font-weight: 700; color: var(--wa-teal); flex-shrink: 0; }
-        .poll-opt.voted .poll-opt-text::before { content: '✓'; color: var(--wa-teal); font-weight: 800; }
-        .poll-total {
-            font-size: 12px; color: #888; margin-top: 8px;
-            display: flex; justify-content: space-between; align-items: center;
-        }
-        .chat-footer {
-            background: #f0f0f0; padding: 10px 15px;
-            display: flex; align-items: center; gap: 10px;
-        }
-        body.dark-mode .chat-footer { background: #182229; }
-        .chat-footer input[type="text"] {
-            margin: 0; background: var(--card-bg); border: none;
-            border-radius: 20px; padding: 10px 20px; color: var(--text-color);
-            flex: 1; min-width: 0;
-        }
-        .chat-footer input[type="text"]:focus { outline: none; }
-        .plus-container { position: relative; flex-shrink: 0; }
-        #plus-btn {
-            width: 44px; height: 44px; border-radius: 50%;
-            background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%);
-            color: white; border: none; cursor: pointer; display: flex;
-            align-items: center; justify-content: center; padding: 0; margin: 0;
-            transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s;
-            box-shadow: 0 3px 10px rgba(18,140,126,0.4); position: relative;
-        }
-        #plus-btn::before {
-            content: ""; position: absolute; inset: 0; border-radius: 50%;
-            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4) 0%, transparent 55%);
-            pointer-events: none;
-        }
-        #plus-btn svg { width: 22px; height: 22px; fill: currentColor; transition: transform 0.3s; pointer-events: none; }
-        #plus-btn:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 6px 16px rgba(18,140,126,0.55); }
-        #plus-btn.open { background: linear-gradient(135deg, #d32f2f 0%, #e74c3c 100%); }
-        #plus-btn.open svg { transform: rotate(135deg); }
-        .plus-menu {
-            position: absolute; bottom: 58px; left: 0; background: var(--card-bg);
-            border: 1px solid #ccc; border-radius: 14px; width: 230px;
-            box-shadow: 0 8px 28px rgba(0,0,0,0.22); z-index: 120; padding: 8px 0;
-            animation: plusMenuPop 0.18s ease; overflow: hidden;
-        }
-        @keyframes plusMenuPop { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
-        body.dark-mode .plus-menu { border-color: #374248; }
-        .plus-menu .menu-opt {
-            display: flex; align-items: center; gap: 12px; padding: 11px 18px;
-            color: var(--text-color); cursor: pointer; font-size: 14px; font-weight: 500;
-        }
-        .plus-menu .menu-opt:hover { background: var(--msg-search-bg); }
-        .plus-menu .menu-opt .m-icon {
-            width: 30px; height: 30px; border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-            font-size: 15px; flex-shrink: 0; background: var(--msg-search-bg);
-        }
-        .plus-menu .menu-opt:nth-child(1) .m-icon { background: #e8f5e9; }
-        .plus-menu .menu-opt:nth-child(2) .m-icon { background: #e3f2fd; }
-        .plus-menu .menu-opt:nth-child(3) .m-icon { background: #fff3e0; }
-        .plus-menu .menu-opt:nth-child(4) .m-icon { background: #fce4ec; }
-        .plus-menu .menu-opt:nth-child(5) .m-icon { background: #ede7f6; }
-        .plus-menu .menu-opt:nth-child(6) .m-icon { background: #e0f7fa; }
-        .send-icon-btn {
-            width: 44px; height: 44px; border-radius: 50%;
-            background: linear-gradient(135deg, var(--wa-teal) 0%, var(--wa-light-green) 100%);
-            color: white; border: none; cursor: pointer; display: flex;
-            align-items: center; justify-content: center; padding: 0; margin: 0;
-            flex-shrink: 0; transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.25s;
-            box-shadow: 0 3px 10px rgba(18,140,126,0.4); position: relative;
-        }
-        .send-icon-btn::before {
-            content: ""; position: absolute; inset: 0; border-radius: 50%;
-            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4) 0%, transparent 55%);
-            pointer-events: none;
-        }
-        .send-icon-btn svg { width: 20px; height: 20px; fill: currentColor; transform: translateX(-1px); pointer-events: none; }
-        .send-icon-btn:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); box-shadow: 0 6px 16px rgba(18,140,126,0.55); }
-        .send-icon-btn:disabled { background: #bbb; cursor: not-allowed; box-shadow: none; }
-        .media-preview-area {
-            padding: 10px 15px 6px; background: #f0f0f0;
-            border-top: 1px solid rgba(0,0,0,0.06);
-            display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap;
-        }
-        body.dark-mode .media-preview-area { background: #182229; border-top-color: #222e35; }
+        .media-preview-area { margin-bottom: 10px; }
         .media-preview-item {
-            position: relative; background: var(--card-bg); border-radius: 10px;
-            padding: 8px; display: flex; align-items: center; gap: 10px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1); border: 1px solid rgba(0,0,0,0.06);
-            max-width: 100%;
+            display: flex; gap: 10px; align-items: center; background: var(--msg-search-bg);
+            padding: 8px; border-radius: 10px;
         }
-        .media-preview-item .mp-thumb {
-            width: 56px; height: 56px; border-radius: 6px;
-            object-fit: cover; flex-shrink: 0; background: #000;
+        .mp-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; }
+        .mp-info { flex: 1; min-width: 0; }
+        .mp-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mp-size { font-size: 11px; color: #888; }
+        .mp-remove { background: #d32f2f; color: #fff; border: none; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+        .mp-caption-hint { font-size: 11px; color: #888; margin-top: 6px; }
+
+        .input-row { display: flex; align-items: flex-end; gap: 8px; position: relative; }
+        .plus-btn {
+            width: 42px; height: 42px; border-radius: 50%; background: var(--msg-search-bg);
+            border: none; color: var(--text-color); font-size: 22px; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            transition: transform .2s;
         }
-        .media-preview-item .mp-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-        .media-preview-item .mp-name {
-            font-size: 13px; font-weight: 600; color: var(--text-color);
-            max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        .plus-btn.open { transform: rotate(45deg); }
+        .plus-menu {
+            position: absolute; bottom: 54px; left: 0; background: var(--card-bg);
+            border: 1px solid #ccc; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18);
+            z-index: 30; min-width: 180px; padding: 6px 0;
         }
-        .media-preview-item .mp-size { font-size: 11px; color: #888; }
-        .media-preview-item .mp-remove {
-            position: absolute; top: -6px; right: -6px; width: 22px; height: 22px;
-            border-radius: 50%; background: #d32f2f; color: white;
-            border: 2px solid var(--card-bg); cursor: pointer; padding: 0;
-            font-size: 14px; line-height: 1; display: flex;
-            align-items: center; justify-content: center;
+        body.dark-mode .plus-menu { border-color: #374248; }
+        .plus-menu a { display: flex; align-items: center; gap: 10px; padding: 10px 16px; text-decoration: none; color: var(--text-color); font-size: 14px; cursor: pointer; }
+        .plus-menu a:hover { background: var(--msg-search-bg); }
+        #message-input {
+            flex: 1; padding: 11px 16px; border-radius: 22px; border: 1px solid #d0d7de;
+            background: var(--msg-search-bg); color: var(--text-color); font-size: 14px;
+            resize: none; font-family: inherit; max-height: 100px;
         }
-        .mp-caption-hint { font-size: 12px; color: #888; width: 100%; padding: 0 4px; }
+        .send-icon-btn {
+            width: 42px; height: 42px; border-radius: 50%;
+            background: var(--wa-teal); color: #fff; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            font-size: 18px;
+        }
+        .send-icon-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+        /* ============ MODALS ============ */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 900;
+            display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .modal-card {
+            background: var(--card-bg); border-radius: 14px; padding: 24px;
+            width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,.4);
+        }
+        .modal-card h3 { margin: 0 0 18px; }
+        .modal-card input, .modal-card select, .modal-card textarea {
+            width: 100%; padding: 10px 12px; border: 1px solid #d0d7de;
+            border-radius: 8px; margin-bottom: 12px; font-size: 14px;
+            background: #fff; color: #111; font-family: inherit;
+        }
+        body.dark-mode .modal-card input,
+        body.dark-mode .modal-card select,
+        body.dark-mode .modal-card textarea {
+            background: #1d2a30; border-color: #2a3942; color: #e9edef;
+        }
+        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+        .modal-actions button { padding: 9px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 14px; }
+        .modal-actions .primary { background: var(--wa-teal); color: #fff; }
+        .modal-actions .secondary { background: var(--msg-search-bg); color: var(--text-color); }
+        .modal-actions .danger { background: #d32f2f; color: #fff; }
+
+        .member-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid var(--msg-search-bg); }
+        .member-info { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+        .member-avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+        .member-name { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+        .admin-badge { background: var(--wa-teal); color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 10px; font-weight: 700; }
+        .make-admin-btn, .remove-member-btn {
+            background: var(--wa-teal); color: #fff; border: none; padding: 4px 12px;
+            border-radius: 15px; font-size: 12px; cursor: pointer;
+        }
+        .remove-member-btn { background: #d32f2f; }
+
+        /* ============ FULL PROFILE PAGE ============ */
+        #full-profile-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,.65);
+            z-index: 950; display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .fp-card {
+            background: var(--card-bg); border-radius: 18px; width: 100%; max-width: 460px;
+            overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5);
+            animation: fpIn .25s ease;
+        }
+        @keyframes fpIn { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .fp-banner {
+            height: 110px;
+            background: linear-gradient(135deg, var(--wa-teal), var(--wa-light-green));
+            position: relative;
+        }
+        .fp-close {
+            position: absolute; top: 10px; right: 10px; width: 32px; height: 32px;
+            border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; border: none;
+            font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .fp-avatar-wrap {
+            position: relative; width: 110px; height: 110px; margin: -55px auto 0;
+        }
+        .fp-avatar {
+            width: 110px; height: 110px; border-radius: 50%; object-fit: cover;
+            border: 4px solid var(--card-bg); box-shadow: 0 4px 12px rgba(0,0,0,.2);
+        }
+        .fp-pen {
+            position: absolute; bottom: 0; right: 0; width: 32px; height: 32px;
+            border-radius: 50%; background: var(--wa-teal); color: #fff; border: 3px solid var(--card-bg);
+            cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 14px;
+        }
+        .fp-name { text-align: center; font-size: 22px; font-weight: 700; margin: 12px 0 4px; }
+        .fp-username { text-align: center; font-size: 13px; color: var(--wa-teal); margin-bottom: 8px; }
+        .fp-stars { text-align: center; font-size: 15px; color: #e4b400; font-weight: 700; margin-bottom: 16px; }
+        .fp-info { padding: 0 22px 22px; }
+        .fp-info-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--msg-search-bg); font-size: 14px; }
+        .fp-info-row:last-child { border-bottom: none; }
+        .fp-info-label { font-weight: 700; color: #888; min-width: 70px; font-size: 12px; text-transform: uppercase; }
+        .fp-info-value { flex: 1; word-wrap: break-word; }
+        .fp-actions { padding: 0 22px 22px; display: flex; gap: 8px; }
+        .fp-actions button { flex: 1; padding: 10px; border-radius: 10px; border: none; font-weight: 600; cursor: pointer; }
+        .fp-msg-btn { background: var(--wa-teal); color: #fff; }
+        .fp-edit-btn { background: var(--msg-search-bg); color: var(--text-color); }
+
+        /* ============ DM MODAL ============ */
+        #dm-modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 940; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .dm-container {
+            background: var(--card-bg); border-radius: 16px; width: 100%; max-width: 760px;
+            height: 82vh; display: grid; grid-template-columns: 240px 1fr; overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,.5);
+        }
+        .dm-sidebar { border-right: 1px solid var(--msg-search-bg); display: flex; flex-direction: column; }
+        .dm-sidebar-header { padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--msg-search-bg); }
+        .dm-sidebar-header h3 { margin: 0; font-size: 16px; }
+        #dm-conversations-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+        .dm-conv-item { display: flex; gap: 10px; padding: 10px 14px; cursor: pointer; border-bottom: 1px solid var(--msg-search-bg); }
+        .dm-conv-item:hover { background: var(--msg-search-bg); }
+        .dm-conv-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+        .dm-conv-info { flex: 1; min-width: 0; }
+        .dm-conv-name { font-weight: 600; font-size: 14px; }
+        .dm-conv-last { font-size: 12px; color: #888; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dm-chat { display: flex; flex-direction: column; }
+        .dm-chat-header { padding: 12px 16px; border-bottom: 1px solid var(--msg-search-bg); display: flex; align-items: center; gap: 10px; }
+        .dm-chat-header img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+        .dm-chat-header .name { font-weight: 700; font-size: 15px; }
+        .dm-chat-header .close { margin-left: auto; background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-color); }
+        #dm-messages { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+        .dm-msg { padding: 8px 12px; border-radius: 12px; max-width: 78%; font-size: 14px; word-wrap: break-word; }
+        .dm-msg.me { align-self: flex-end; background: var(--wa-bubble-me); }
+        .dm-msg.them { align-self: flex-start; background: var(--wa-bubble-them); }
+        .dm-input-row { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--msg-search-bg); }
+        .dm-input-row input { flex: 1; padding: 10px 14px; border-radius: 20px; border: 1px solid #d0d7de; background: var(--msg-search-bg); color: var(--text-color); }
+        .dm-input-row button { padding: 0 18px; border-radius: 20px; border: none; background: var(--wa-teal); color: #fff; font-weight: 700; cursor: pointer; }
+        .dm-empty { padding: 40px; text-align: center; color: #888; font-size: 14px; }
+
+        /* ============ WHITEBOARD ============ */
+        #whiteboard-modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 920; display: flex; align-items: center; justify-content: center; }
+        #whiteboard-window { background: #fff; border-radius: 12px; width: 95vw; height: 92vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+        #whiteboard-window.wb-fullscreen { width: 100vw; height: 100vh; border-radius: 0; }
+        .wb-header { background: var(--wa-dark-green); color: #fff; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+        .wb-header button { background: rgba(255,255,255,.15); border: none; color: #fff; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; margin-left: 6px; }
+        .wb-toolbar { background: #f5f5f5; padding: 8px 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border-bottom: 1px solid #ddd; }
+        .wb-toolbar button { background: #fff; border: 1px solid #d0d7de; padding: 6px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+        .wb-toolbar button.active { background: var(--wa-teal); color: #fff; border-color: var(--wa-teal); }
+        .wb-toolbar input[type="color"] { width: 34px; height: 34px; border: 1px solid #d0d7de; border-radius: 8px; padding: 2px; cursor: pointer; }
+        .wb-canvas-wrap { flex: 1; position: relative; overflow: hidden; }
+        #wb-canvas { display: block; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+        #live-wb-info { display: none; padding: 8px 16px; background: #fff3cd; color: #856404; font-size: 13px; align-items: center; gap: 8px; }
+
+        /* ============ MEETING ROOM ============ */
+        #meeting-room-panel { position: fixed; inset: 0; background: #000; z-index: 930; }
+        #meeting-room-panel.fullscreen-mode { z-index: 950; }
+        #meeting-room-iframe { width: 100%; height: 100%; border: none; display: block; }
+        #meeting-room-header { display: none; }
+
+        /* ============ INCOMING CALL ============ */
         #incoming-call-popup {
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.7); z-index: 200; display: flex;
-            align-items: center; justify-content: center; animation: fadeIn 0.3s ease;
+            position: fixed; inset: 0; background: rgba(0,0,0,.75);
+            z-index: 940; display: flex; align-items: center; justify-content: center;
         }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        .incoming-call-card {
-            background: var(--card-bg); border-radius: 20px; padding: 40px 30px;
-            text-align: center; max-width: 350px; width: 90%;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: scaleIn 0.3s ease;
+        .incoming-card {
+            background: var(--card-bg); border-radius: 18px; padding: 28px;
+            max-width: 360px; width: 90%; text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,.5);
+            animation: fpIn .3s ease;
         }
-        @keyframes scaleIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-        .incoming-call-card .call-group-avatar {
-            width: 100px; height: 100px; border-radius: 50%; object-fit: cover;
-            margin-bottom: 20px; border: 4px solid var(--wa-teal);
+        .incoming-card img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; margin-bottom: 12px; }
+        .incoming-card h3 { margin: 0 0 6px; }
+        .incoming-card p { color: #888; font-size: 13px; margin-bottom: 18px; }
+        .incoming-actions { display: flex; gap: 10px; }
+        .incoming-actions button { flex: 1; padding: 11px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; }
+        .incoming-actions .accept { background: var(--wa-light-green); color: #fff; }
+        .incoming-actions .decline { background: #d32f2f; color: #fff; }
+
+        /* ============ NOTIFICATION PANEL ============ */
+        #notification-panel {
+            position: absolute; top: 56px; right: 16px; width: 340px; max-height: 70vh;
+            background: var(--card-bg); border-radius: 12px;
+            box-shadow: 0 12px 36px rgba(0,0,0,.3); z-index: 100; overflow: hidden;
+            border: 1px solid #ccc;
         }
-        .incoming-call-card h2 { margin: 0 0 10px; color: var(--wa-teal); }
-        .incoming-call-card p { margin: 0 0 20px; }
-        .call-actions { display: flex; gap: 15px; justify-content: center; }
-        .call-actions button {
-            padding: 12px 30px; border: none; border-radius: 30px;
-            font-weight: 600; font-size: 16px; cursor: pointer;
-        }
-        .btn-join { background: #25D366; color: white; }
-        .btn-join:hover { background: #1da851; }
-        .btn-reject { background: #d32f2f; color: white; }
-        .btn-reject:hover { background: #b71c1c; }
+        body.dark-mode #notification-panel { border-color: #374248; }
+        #notification-panel h4 { margin: 0; padding: 14px 16px; border-bottom: 1px solid var(--msg-search-bg); }
+        #requests-list { list-style: none; padding: 10px 14px; margin: 0; max-height: 60vh; overflow-y: auto; }
+
+        /* ============ IMAGE PREVIEW ============ */
+        #image-preview-modal { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 960; display: flex; align-items: center; justify-content: center; }
+        #image-preview-img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
+        .img-close { position: absolute; top: 16px; right: 16px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; border: none; font-size: 22px; cursor: pointer; }
+
+        /* ============ RECORDING ============ */
         #recording-indicator {
-            position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
-            background: #d32f2f; color: white; padding: 12px 22px;
-            border-radius: 30px; z-index: 600; display: flex;
-            align-items: center; gap: 12px;
-            box-shadow: 0 6px 20px rgba(0,0,0,0.35); font-weight: 600; font-size: 14px;
+            position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%);
+            background: #d32f2f; color: #fff; padding: 10px 20px; border-radius: 24px;
+            display: flex; gap: 12px; align-items: center; font-weight: 700;
+            z-index: 950; box-shadow: 0 8px 24px rgba(211,47,47,.5);
+            animation: recPulse 1.2s ease-in-out infinite;
         }
-        #recording-indicator .rec-dot {
-            width: 12px; height: 12px; border-radius: 50%;
-            background: white; animation: rec-pulse 1s infinite;
-        }
-        @keyframes rec-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-        #recording-indicator button {
-            background: white; color: #d32f2f; border: none;
-            padding: 6px 14px; border-radius: 20px; font-weight: 600;
-            cursor: pointer; width: auto; font-size: 13px;
-        }
-        #recording-indicator button.cancel { background: #333; color: #fff; }
-        #image-preview-modal { z-index: 450; background: rgba(0,0,0,0.85); }
-        #image-preview-modal img { max-width: 92vw; max-height: 92vh; border-radius: 6px; }
-        #whiteboard-modal { z-index: 9995; }
-        #whiteboard-window {
-            background: var(--card-bg); border-radius: 12px; width: 96%;
-            max-width: 1500px; height: 90vh; display: flex; flex-direction: column;
-            overflow: hidden; box-shadow: 0 12px 45px rgba(0,0,0,0.45); transition: all 0.25s;
-        }
-        #whiteboard-window.wb-fullscreen { width: 100vw; max-width: none; height: 100vh; border-radius: 0; }
-        .wb-toolbar {
-            display: flex; align-items: center; gap: 4px; padding: 8px 12px;
-            background: var(--wa-dark-green); color: white; flex-wrap: wrap; overflow-x: auto;
-        }
-        .wb-toolbar .wb-title {
-            font-weight: 700; margin-right: 8px; font-size: 15px;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            max-width: 180px; padding: 0 6px;
-        }
-        .wb-toolbar button {
-            background: rgba(255,255,255,0.12); border: none; color: white;
-            padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 14px;
-            margin: 0; width: auto; display: inline-flex; align-items: center;
-            justify-content: center; min-width: 34px; height: 34px;
-        }
-        .wb-toolbar button:hover { background: rgba(255,255,255,0.28); }
-        .wb-toolbar button.active { background: var(--wa-light-green); color: #000; font-weight: 700; }
-        .wb-toolbar .wb-divider { width: 1px; height: 24px; background: rgba(255,255,255,0.25); margin: 0 4px; }
-        .wb-toolbar input[type="color"] {
-            width: 34px; height: 34px; padding: 2px;
-            border: none; border-radius: 6px; background: transparent; cursor: pointer;
-        }
-        .wb-toolbar input[type="range"] { width: 80px; margin: 0; accent-color: var(--wa-light-green); }
-        .wb-canvas-wrap { flex: 1; position: relative; background: #fff; overflow: hidden; }
-        #wb-canvas { display: block; touch-action: none; }
-        .toggle-row {
-            display: flex; justify-content: space-between; align-items: center;
-            gap: 12px; padding: 10px 0; margin-top: 18px;
-            font-size: 15px; cursor: pointer; user-select: none;
-        }
-        .toggle-row > span:first-child { flex: 1; line-height: 1.4; }
-        .switch {
-            position: relative; display: inline-block; width: 46px; height: 24px;
-            flex-shrink: 0; cursor: pointer;
-        }
-        .switch input { opacity: 0; width: 0; height: 0; position: absolute; pointer-events: none; }
-        .switch .slider {
-            position: absolute; cursor: pointer; inset: 0;
-            background-color: #bbb; border-radius: 24px; transition: background-color 0.25s;
-        }
-        .switch .slider::before {
-            content: ""; position: absolute; height: 18px; width: 18px;
-            left: 3px; top: 3px; background-color: #fff; border-radius: 50%;
-            transition: transform 0.25s; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
-        }
-        .switch input:checked + .slider { background-color: var(--wa-teal); }
-        .switch input:checked + .slider::before { transform: translateX(22px); }
-        #meeting-room-panel {
-            position: fixed; inset: 0; z-index: 9990; background: rgba(0,0,0,0.92);
-            display: flex; flex-direction: column; animation: fadeIn 0.25s ease;
-        }
-        #meeting-room-panel.fullscreen-mode #meeting-room-header { padding: 6px 12px; }
-        #meeting-room-header {
-            background: var(--wa-dark-green); color: white; padding: 10px 16px;
-            display: flex; align-items: center; justify-content: space-between;
-            gap: 10px; flex-shrink: 0; box-shadow: 0 2px 10px rgba(0,0,0,0.3);
-        }
-        #meeting-room-header .live-dot {
-            width: 10px; height: 10px; border-radius: 50%;
-            background: #25D366; flex-shrink: 0; animation: rec-pulse 1s infinite;
-        }
-        #meeting-room-status {
-            font-size: 12px; opacity: 0.75; white-space: nowrap;
-            overflow: hidden; text-overflow: ellipsis;
-        }
-        #meeting-room-frame-wrap { flex: 1; position: relative; background: #000; overflow: hidden; }
-        #meeting-room-iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
-        .meeting-action-btn {
-            background: rgba(255,255,255,0.15); border: none; color: white;
-            padding: 8px 14px; border-radius: 8px; cursor: pointer;
-            font-size: 13px; font-weight: 600; margin: 0; width: auto;
-        }
-        .meeting-action-btn:hover { background: rgba(255,255,255,0.25); }
-        .meeting-end-btn {
-            background: #d32f2f; border: none; color: white; padding: 8px 16px;
-            border-radius: 8px; cursor: pointer; font-size: 13px;
-            font-weight: 700; margin: 0; width: auto;
-        }
-        .meeting-end-btn:hover { background: #b71c1c; }
+        @keyframes recPulse { 0%,100% { box-shadow: 0 8px 24px rgba(211,47,47,.5); } 50% { box-shadow: 0 8px 40px rgba(211,47,47,.8); } }
+        #recording-indicator button { background: #fff; color: #d32f2f; border: none; padding: 4px 12px; border-radius: 12px; cursor: pointer; font-weight: 700; }
+
+        /* ============ SWITCH ============ */
+        .switch { position: relative; display: inline-block; width: 40px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; inset: 0; background: #ccc; border-radius: 22px; transition: .3s; }
+        .slider::before { content: ''; position: absolute; height: 16px; width: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .3s; }
+        .switch input:checked + .slider { background: var(--wa-teal); }
+        .switch input:checked + .slider::before { transform: translateX(18px); }
+
+        /* ============ POLL ============ */
+        .poll-msg { background: var(--card-bg); border-radius: 12px; padding: 14px; min-width: 240px; }
+        .poll-q { font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .poll-badge { background: var(--wa-teal); color: #fff; font-size: 10px; padding: 2px 8px; border-radius: 10px; }
+        .poll-opt { position: relative; padding: 10px 12px; margin-bottom: 6px; border-radius: 8px; background: var(--msg-search-bg); cursor: pointer; overflow: hidden; }
+        .poll-opt.voted { outline: 2px solid var(--wa-teal); }
+        .poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(18,140,126,.18); transition: width .4s; }
+        .poll-opt-content { position: relative; display: flex; justify-content: space-between; font-size: 13px; }
+        .poll-opt-count { font-weight: 700; color: var(--wa-teal); }
+        .poll-total { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-top: 8px; }
+
+        .wb-msg-wrap { display: flex; flex-direction: column; gap: 4px; }
+        .wb-label { font-size: 12px; color: #888; }
+        .wb-thumb { max-width: 200px; border-radius: 8px; cursor: pointer; border: 1px solid #ddd; }
+
+        /* ============ MOBILE ============ */
         @media (max-width: 768px) {
-            .sidebar { width: 100%; position: absolute; height: 100%; left: 0; top: 0; z-index: 2; }
-            .main-content { width: 100%; position: absolute; height: 100%; left: 0; top: 0; z-index: 1; }
-            #app-layout.chat-open .sidebar { transform: translateX(-100%); }
-            #app-layout.chat-open .main-content { z-index: 3; }
-            .back-btn { display: inline-block; }
-            .bubble { max-width: 85%; }
-            #app-container.group-open header { display: none; }
-            .group-header-controls > .action-pill,
-            .group-header-controls > .group-gear-btn { display: none; }
-            #call-btn-mobile { display: flex !important; }
-            .mobile-options-btn { display: inline-flex; }
-            .chat-footer { padding: 8px 10px; gap: 6px; }
-            .chat-footer input[type="text"] { padding: 9px 14px; font-size: 15px; }
-            #plus-btn { width: 40px; height: 40px; }
-            #plus-btn svg { width: 20px; height: 20px; }
-            .send-icon-btn { width: 40px; height: 40px; }
-            .send-icon-btn svg { width: 18px; height: 18px; }
-            .plus-menu { bottom: 54px; }
-            .poll-msg { min-width: 200px; max-width: 82vw; }
-            .media-preview-item .mp-name { max-width: 120px; }
-            #meeting-room-header { padding: 8px 10px; }
-            .meeting-action-btn, .meeting-end-btn { padding: 6px 10px; font-size: 12px; }
+            #auth-container { grid-template-columns: 1fr; }
+            .auth-hero { display: none; }
+            .auth-forms { padding: 32px 24px; }
+            .sidebar { position: absolute; inset: 0; width: 100%; z-index: 15; transform: translateX(-100%); }
+            #app-layout.chat-open .sidebar { transform: translateX(0); }
+            #chat-main-view { position: absolute; inset: 0; z-index: 10; }
+            #app-layout:not(.chat-open) #chat-main-view { display: none; }
+            .header-name { display: none !important; } /* মোবাইলে নাম লুকানো */
+            .bubble { max-width: 88%; }
+            .dm-container { grid-template-columns: 1fr; }
+            .dm-sidebar { display: none; }
+            .dm-container.dm-list-mode .dm-sidebar { display: flex; }
+            .dm-container.dm-list-mode .dm-chat { display: none; }
+            .dm-container:not(.dm-list-mode) .dm-sidebar { display: none; }
         }
         @media (min-width: 769px) {
-            #call-btn-mobile { display: none; }
-            .call-text { display: inline; }
-            .group-gear-btn { width: 44px; height: 44px; }
-            .group-gear-btn svg { width: 24px; height: 24px; }
+            .back-to-list-btn { display: none !important; }
         }
-        .signup-username-hint { font-size: 12px; color: #888; margin: -10px 0 12px 4px; line-height: 1.4; }
-        .signup-username-hint strong { color: var(--wa-teal); }
-        #signup-username { text-transform: lowercase; }
-        .cf-turnstile { margin: 0 auto 15px auto; display: flex; justify-content: center; }
     </style>
 </head>
-<body>
-    <!-- ============================================================
-         AUTH SCREEN (4 views)
-         ============================================================ -->
+<body class="container">
+
+    <!-- ============ AUTH PAGE ============ -->
     <div id="auth-container">
-        <!-- STEP 0: LOGIN -->
-        <div id="login-form">
-            <h3 style="color: var(--wa-dark-green); text-align:center;">Login to MyClassroom</h3>
-            <input type="email" id="login-email" placeholder="Email">
-            <input type="password" id="login-password" placeholder="Password">
-            <div style="text-align:right; margin:-8px 0 12px 0;">
-                <a href="javascript:void(0);" onclick="forgotPassword()"
-                   style="font-size:13px; color:var(--wa-teal); text-decoration:none;">Forgot password?</a>
+        <div class="auth-hero">
+            <h1 class="hero-brand">MyClassroom</h1>
+            <p class="hero-tagline">Learn Together · Grow Together · Bangladesh 🇧🇩</p>
+            <div class="hero-stage">
+                <!-- Floating icons -->
+                <div class="float-item" style="top: 10%; left: 8%; animation-delay: 0s;">📚</div>
+                <div class="float-item" style="top: 4%; left: 40%; animation-delay: .8s;">🔬</div>
+                <div class="float-item" style="top: 16%; left: 72%; animation-delay: 1.6s;">✏️</div>
+                <div class="float-item" style="top: 34%; left: 22%; animation-delay: .4s;">🧪</div>
+                <div class="float-item" style="top: 30%; left: 60%; animation-delay: 2s;">⚗️</div>
+                <div class="float-item" style="top: 52%; left: 5%; animation-delay: 1.2s;">📖</div>
+                <div class="float-item" style="top: 48%; left: 82%; animation-delay: 2.4s;">🌏</div>
+                <!-- Science bubbles -->
+                <div class="bubble" style="width: 16px; height: 16px; left: 32%; bottom: 20px; animation-delay: 0s;"></div>
+                <div class="bubble" style="width: 10px; height: 10px; left: 58%; bottom: 20px; animation-delay: .8s;"></div>
+                <div class="bubble" style="width: 20px; height: 20px; left: 76%; bottom: 20px; animation-delay: 1.4s;"></div>
+                <div class="bubble" style="width: 12px; height: 12px; left: 44%; bottom: 20px; animation-delay: 2.1s;"></div>
+                <!-- Book flipping -->
+                <div class="book" style="top: 40%; left: 42%; animation-delay: .3s;">📕</div>
+                <!-- Worker hammering -->
+                <div class="worker" style="top: 60%; left: 16%; animation-delay: .5s;">🔨</div>
+                <div class="worker" style="top: 58%; left: 68%; animation-delay: 1s;">⚒️</div>
+                <!-- Students row -->
+                <div class="students-row">
+                    <div class="student">🧑‍🎓</div>
+                    <div class="student">👩‍🎓</div>
+                    <div class="student">👨‍🔬</div>
+                    <div class="student">👩‍🏫</div>
+                </div>
             </div>
-            <div class="cf-turnstile"
-                 data-sitekey="0x4AAAAAAHLPXq9VTEGhN9Ry"
-                 data-callback="onTurnstileSuccess"
-                 data-expired-callback="onTurnstileExpired"
-                 data-theme="light"></div>
-            <button type="button" onclick="loginUser()"
-                    style="background: var(--wa-teal); border:none; width:100%;">Login</button>
-            <p style="text-align: center; margin-top: 15px;">
-                Don't have an account?
-                <a href="javascript:void(0);" onclick="showSignupStep(1)">Sign Up</a>
-            </p>
+            <div class="auth-brand-strip">— Discover · Learn · Empower —</div>
         </div>
 
-        <!-- STEP 1: SIGNUP - BASIC INFO -->
-        <div id="signup-form" class="hidden">
-            <h3 style="color: var(--wa-dark-green); text-align:center;">Create Account</h3>
-            <input type="text" id="signup-name" placeholder="Full Name">
-            <input type="text" id="signup-username"
-                   placeholder="Username (a-z, 0-9, -)"
-                   autocapitalize="off" autocorrect="off" spellcheck="false">
-            <p class="signup-username-hint">
-                🔗 Your website: <strong><span id="signup-username-preview">username</span>.mycls.top</strong>
-            </p>
-            <input type="email" id="signup-email" placeholder="Email">
-            <input type="password" id="signup-password" placeholder="Password">
-            <input type="password" id="signup-confirm-password" placeholder="Confirm Password">
-            <label style="font-size: 14px; margin-bottom: 15px;">Profile Picture:
-                <input type="file" id="signup-avatar" accept="image/*">
-            </label>
-            <div class="cf-turnstile"
-                 data-sitekey="0x4AAAAAAHLPXq9VTEGhN9Ry"
-                 data-callback="onTurnstileSuccess"
-                 data-expired-callback="onTurnstileExpired"
-                 data-theme="light"></div>
-            <button type="button" onclick="registerUser()"
-                    style="background: var(--wa-teal); border:none; width:100%;">Create Account →</button>
-            <p style="text-align: center; margin-top: 15px;">
-                Already have an account?
-                <a href="javascript:void(0);" onclick="showSignupStep(0)">Login</a>
-            </p>
-        </div>
+        <div class="auth-forms">
+            <h2 id="auth-title">Welcome Back</h2>
 
-        <!-- STEP 2: OTP VERIFICATION -->
-        <div id="signup-otp-form" class="hidden">
-            <h3 style="color: var(--wa-dark-green); text-align:center;">✉️ Verify Your Email</h3>
-            <p style="text-align:center; font-size:14px; margin-bottom:15px; color:var(--text-color);">
-                We sent a 6-digit OTP code to:<br><strong id="otp-email-display"></strong>
-            </p>
-            <input type="text" id="otp-input" placeholder="Enter 6-digit OTP"
-                   inputmode="numeric" maxlength="10" autocomplete="one-time-code"
-                   oninput="this.value=this.value.replace(/[^0-9]/g,'')"
-                   onkeydown="if(event.key==='Enter'){event.preventDefault();verifySignupOTP();}"
-                   style="text-align:center; font-size:20px; letter-spacing:4px; font-weight:700;">
-            <button type="button" onclick="verifySignupOTP()"
-                    style="background: var(--wa-teal); border:none; width:100%;">Verify OTP →</button>
-            <p style="text-align: center; margin-top: 15px; font-size: 13px;">
-                Didn't receive? <a href="javascript:void(0);" onclick="resendOTP()">Resend OTP</a>
-            </p>
-            <p style="text-align: center; margin-top: 8px; font-size: 12px;">
-                <a href="javascript:void(0);" onclick="showSignupStep(1)">← Back to Sign Up</a>
-            </p>
-        </div>
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="event.preventDefault(); loginUser();">
+                <label>Email</label>
+                <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email" required>
+                <label>Password</label>
+                <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
+                <div class="cf-turnstile" data-sitekey="YOUR_TURNSTILE_SITE_KEY"
+                     data-callback="onTurnstileSuccess"
+                     data-expired-callback="onTurnstileExpired"></div>
+                <button type="submit" class="primary">Login</button>
+                <div class="auth-switch">
+                    New here? <a onclick="toggleAuthForms(true)">Create an account</a>
+                </div>
+            </form>
 
-        <!-- STEP 3: PROFILE COMPLETION -->
-        <div id="signup-profile-form" class="hidden">
-            <h3 style="color: var(--wa-dark-green); text-align:center;">📝 Complete Your Profile</h3>
-            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">Gender:</label>
-            <div style="display:flex; gap:15px; margin-bottom:18px; flex-wrap:wrap; color:var(--text-color);">
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-gender" value="male" style="width:auto; margin:0;"> Male</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-gender" value="female" style="width:auto; margin:0;"> Female</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-gender" value="third" style="width:auto; margin:0;"> Third Gender</label>
-            </div>
-            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">Role:</label>
-            <div style="display:flex; gap:15px; margin-bottom:18px; flex-wrap:wrap; color:var(--text-color);">
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-role" value="teacher" style="width:auto; margin:0;"> Teacher</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-role" value="student" style="width:auto; margin:0;"> Student</label>
-                <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-size:14px; margin:0;">
-                    <input type="radio" name="signup-role" value="both" style="width:auto; margin:0;"> Both</label>
-            </div>
-            <label style="font-weight:600; margin-bottom:8px; display:block; color:var(--text-color);">
-                About Yourself
-                <span style="font-weight:400; font-size:12px; opacity:0.7;">(minimum 10 words)</span>:
-            </label>
-            <textarea id="signup-about" placeholder="Tell us about yourself..."
-                      style="width:100%; min-height:90px; padding:10px; border-radius:8px; border:1px solid #ccc; font-family:inherit; margin-bottom:15px; background:var(--msg-search-bg); color:var(--text-color);"></textarea>
-            <label style="display:flex; align-items:flex-start; gap:8px; margin-bottom:15px; font-size:13px; color:var(--text-color);">
-                <input type="checkbox" id="signup-terms" style="width:auto; margin:3px 0 0 0;">
-                <span>I agree to the
-                    <a href="javascript:void(0);" onclick="showTermsModal()" style="color:var(--wa-teal);">Terms &amp; Conditions</a>
-                    and
-                    <a href="javascript:void(0);" onclick="showTermsModal()" style="color:var(--wa-teal);">Privacy Policy</a>
-                </span>
-            </label>
-            <button type="button" onclick="completeSignup()"
-                    style="background: var(--wa-light-green); border:none; width:100%; font-weight:bold; color:#000;">✓ Complete Account</button>
+            <!-- Signup Form -->
+            <form id="signup-form" class="hidden" onsubmit="event.preventDefault(); registerUser();">
+                <label>Full Name</label>
+                <input type="text" id="signup-name" placeholder="Your full name" required>
+                <label>Email</label>
+                <input type="email" id="signup-email" placeholder="you@example.com" required>
+                <div class="row-2">
+                    <div>
+                        <label>Password</label>
+                        <input type="password" id="signup-password" placeholder="••••••••" required>
+                    </div>
+                    <div>
+                        <label>Confirm Password</label>
+                        <input type="password" id="signup-confirm-password" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <div class="row-2">
+                    <div>
+                        <label>Username (subdomain)</label>
+                        <input type="text" id="signup-username" placeholder="e.g. rahim123" pattern="[a-zA-Z0-9_]{3,20}">
+                    </div>
+                    <div>
+                        <label>Role</label>
+                        <select id="signup-role">
+                            <option value="student">Student</option>
+                            <option value="teacher">Teacher</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row-2">
+                    <div>
+                        <label>Gender</label>
+                        <select id="signup-gender">
+                            <option value="">Prefer not to say</option>
+                            <option value="male">Male</option>
+                            <option value="female">Female</option>
+                            <option value="other">Other</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Profile Picture</label>
+                        <input type="file" id="signup-avatar" accept="image/*">
+                    </div>
+                </div>
+                <label>About you</label>
+                <textarea id="signup-about" placeholder="Short bio (optional)" rows="2"></textarea>
+                <div class="cf-turnstile" data-sitekey="YOUR_TURNSTILE_SITE_KEY"
+                     data-callback="onTurnstileSuccess"
+                     data-expired-callback="onTurnstileExpired"></div>
+                <button type="submit" class="primary">Create Account</button>
+                <div class="auth-switch">
+                    Already have an account? <a onclick="toggleAuthForms(false)">Login</a>
+                </div>
+            </form>
         </div>
     </div>
 
-    <!-- ============================================================
-         MAIN APP
-         ============================================================ -->
+    <!-- ============ APP ============ -->
     <div id="app-container" class="hidden">
         <header>
-            <div style="display:flex;align-items:center;">
-                <img id="user-avatar" src="" alt="Avatar"
-                     style="width:36px;height:36px;border-radius:50%;margin-right:12px;object-fit:cover;border:2px solid white;">
-                <span id="welcome-user" style="font-weight:500;"></span>
+            <div class="header-left">
+                <img id="user-avatar" class="header-avatar" src="https://placehold.co/40" onclick="openMyFullProfile()" alt="profile">
+                <span id="welcome-user" class="header-name"></span>
                 <span id="my-star-count" class="my-star-badge">★ 0</span>
             </div>
             <div class="header-actions">
+                <button class="header-icon-btn" onclick="openDMList()" title="Messages">💬
+                    <span id="dm-badge" class="notification-badge hidden">0</span>
+                </button>
+                <button class="header-icon-btn" onclick="toggleNotifications()" title="Notifications">
+                    🔔<span id="noti-count" class="notification-badge hidden">0</span>
+                </button>
                 <div class="settings-dropdown-container">
-                    <button class="gear-btn" onclick="toggleSettingsDropdown(event)">⚙️</button>
+                    <button class="gear-btn" onclick="toggleSettingsMenu(event)" title="Settings">⚙️</button>
                     <div id="settings-dropdown" class="dropdown-menu hidden">
-                        <a href="javascript:void(0);" onclick="openProfileSettingsModal()">Profile Settings</a>
-                        <a href="https://haqqul.vercel.app" target="_blank">Admin Support</a>
-                        <a href="javascript:void(0);" onclick="logoutUser()">Logout</a>
+                        <a onclick="openProfileSettingsModal(); toggleSettingsMenu(event)">⚙️ Settings</a>
+                        <a onclick="openMyFullProfile(); toggleSettingsMenu(event)">👤 My Profile</a>
+                        <a onclick="logoutUser()">🚪 Logout</a>
                     </div>
                 </div>
-                <button onclick="toggleNotifications()"
-                        style="position:relative;margin:0;padding:2px 10px;font-size:12px;line-height:1.3;width:auto;background:transparent;border:1px solid rgba(255,255,255,0.4);">
-                    🔔 Requests <span id="noti-count" class="notification-badge hidden">0</span>
-                </button>
             </div>
         </header>
 
-        <div id="notification-panel" class="hidden"
-             style="position:absolute;right:20px;top:65px;background:var(--card-bg);border:1px solid #ccc;border-radius:12px;width:340px;box-shadow:0 4px 15px rgba(0,0,0,0.15);z-index:100;padding:15px;">
-            <h6 style="color:var(--wa-teal);margin-top:0;margin-bottom:12px;font-weight:700;border-bottom:1px solid var(--msg-search-bg);padding-bottom:8px;">📊 Pending Join Requests</h6>
-            <ul id="requests-list" style="list-style:none;padding:0;margin:0;max-height:250px;overflow-y:auto;">
-                <li style="text-align:center;color:#777;padding:10px 0;">No pending requests</li>
-            </ul>
+        <!-- Notification panel -->
+        <div id="notification-panel" class="hidden">
+            <h4>🔔 Join Requests</h4>
+            <ul id="requests-list"></ul>
         </div>
 
         <div id="app-layout">
-            <div class="sidebar">
+            <aside class="sidebar">
                 <div class="sidebar-top">
-                    <h3>Chats</h3>
-                    <button class="add-group-btn" onclick="toggleCreateModal(true)" title="Create Classroom">+</button>
+                    <h3>Classrooms</h3>
+                    <button class="add-group-btn" onclick="toggleCreateModal(true)" title="Create classroom">+</button>
                 </div>
                 <div class="messenger-search-box">
                     <div class="search-wrapper">
-                        <input type="text" id="search-id" placeholder="Search with unique ID...">
-                        <button onclick="searchGroup()">🔍</button>
+                        <input type="text" id="search-id" placeholder="Search by classroom ID..." oninput="searchGroup()">
+                        <button onclick="searchGroup()">Search</button>
                     </div>
-                    <div id="search-result" class="hidden"></div>
+                    <div id="search-result" class="search-result hidden"></div>
                 </div>
-                <div class="chat-list-container">
-                    <ul id="my-groups-list"></ul>
-                </div>
-            </div>
+                <ul id="my-groups-list"></ul>
+            </aside>
 
-            <div class="main-content" id="chat-main-view">
+            <main id="chat-main-view">
                 <div id="no-group-selected">
-                    <div>
-                        <h3 style="color:#bbb;font-size:48px;margin-bottom:10px;">🏫</h3>
-                        <h4>Select a classroom to start learning!</h4>
-                    </div>
+                    <h2>👋 Welcome to MyClassroom</h2>
+                    <p>Select a classroom from the left to start chatting.<br>Or create a new one to get started!</p>
                 </div>
 
                 <div id="active-classroom" class="hidden">
                     <div class="chat-header">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <button class="back-btn" onclick="backToGroupList()">⬅️</button>
-                            <div>
-                                <h4 id="active-group-title" style="margin:0;line-height:1.2;">Classroom Name</h4>
-                                <small id="active-group-id-display"
-                                       style="font-size:12px;opacity:0.6;display:block;margin-top:2px;">ID: --</small>
-                            </div>
+                        <div>
+                            <div class="chat-header-title" id="active-group-title"></div>
+                            <div class="chat-header-id" id="active-group-id-display"></div>
                         </div>
-                        <div class="group-header-controls">
-                            <button id="toggle-invite-btn" onclick="openAddStudentModal()" title="Add Student">
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="white">
-                                    <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                                </svg>
-                            </button>
-                            <button id="share-btn" class="action-pill" onclick="shareGroupLink()" title="Share Link">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                                    <path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>
-                                </svg>
-                            </button>
-                            <button id="call-btn" class="action-pill" onclick="startClassCall()" title="Live Class">
-                                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                                    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
-                                </svg>
-                                <span class="call-text">Live</span>
-                            </button>
-                            <button id="call-btn-mobile" class="group-gear-btn" onclick="startClassCall()"
-                                    title="Live Class" style="display:none;">
-                                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
-                                    <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
-                                </svg>
-                            </button>
-                            <button class="group-gear-btn" onclick="openGroupMembersModal()" title="Group Members">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
-                                </svg>
-                            </button>
-                            <button class="group-gear-btn" onclick="openGroupSettingsModal()" title="Group Settings">
-                                <svg viewBox="0 0 24 24">
-                                    <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
-                                </svg>
-                            </button>
-                            <button class="mobile-options-btn" onclick="toggleMobileOptions(event)">
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
-                                    <path d="M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/>
-                                </svg>
-                                More
-                            </button>
-                            <div id="mobile-options-dropdown" class="mobile-options-dropdown hidden">
-                                <div class="menu-item" onclick="shareGroupLink();toggleMobileOptions();">
-                                    <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></svg>
-                                    Share Link
-                                </div>
-                                <div class="menu-item" onclick="openGroupMembersModal();toggleMobileOptions();">
-                                    <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                                    Group Members
-                                </div>
-                                <div class="menu-item" onclick="openAddStudentModal();toggleMobileOptions();">
-                                    <svg viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-                                    Add Student
-                                </div>
-                                <div class="menu-item" onclick="openGroupSettingsModal();toggleMobileOptions();">
-                                    <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>
-                                    Settings
-                                </div>
-                            </div>
+                        <div class="chat-header-actions">
+                            <button class="back-to-list-btn" onclick="backToGroupList()">← Back</button>
+                            <button id="toggle-invite-btn" onclick="shareGroupLink()" title="Share link">🔗 Share</button>
+                            <button id="call-btn" onclick="startClassCall()" title="Start live class">📹 Live</button>
+                            <button onclick="openGroupMembersModal()" title="Members">👥</button>
+                            <button onclick="openGroupSettingsModal()" title="Settings">⚙️</button>
                         </div>
                     </div>
 
-                    <div class="chat-box" id="chat-messages"></div>
-                    <div id="media-preview-area" class="media-preview-area hidden"></div>
+                    <div id="chat-messages"></div>
 
-                    <div class="chat-footer">
-                        <div class="plus-container">
-                            <button id="plus-btn" onclick="togglePlusMenu(event)" title="Attach">
-                                <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-                            </button>
+                    <div class="chat-input-area">
+                        <div id="media-preview-area" class="media-preview-area hidden"></div>
+                        <div class="input-row">
+                            <button class="plus-btn" id="plus-btn" onclick="togglePlusMenu(event)">+</button>
                             <div id="plus-menu" class="plus-menu hidden">
-                                <div class="menu-opt" onclick="triggerFileInput('image')"><span class="m-icon">📷</span> Photo</div>
-                                <div class="menu-opt" onclick="triggerFileInput('video')"><span class="m-icon">🎥</span> Video</div>
-                                <div class="menu-opt" onclick="triggerFileInput('audio')"><span class="m-icon">🎵</span> Audio File</div>
-                                <div class="menu-opt" onclick="startAudioRecording()"><span class="m-icon">🎤</span> Record Audio</div>
-                                <div class="menu-opt" onclick="openWhiteboardNamePrompt()"><span class="m-icon">🖌️</span> Whiteboard</div>
-                                <div class="menu-opt" onclick="openPollCreateModal()"><span class="m-icon">📊</span> Create Poll</div>
+                                <a onclick="triggerFileInput('image')">📷 Photo</a>
+                                <a onclick="triggerFileInput('video')">🎥 Video</a>
+                                <a onclick="triggerFileInput('audio')">🎵 Audio</a>
+                                <a onclick="startAudioRecording()">🎙️ Record Audio</a>
+                                <a onclick="openPollCreateModal()">📊 Create Poll</a>
+                                <a onclick="openWhiteboardNamePrompt()">🖌️ Whiteboard</a>
+                                <a onclick="openAddStudentModal()">➕ Add Student</a>
                             </div>
+                            <textarea id="message-input" rows="1" placeholder="Type a message..."></textarea>
+                            <button class="send-icon-btn" onclick="sendMessage()" title="Send">➤</button>
                         </div>
-                        <input type="text" id="message-input" placeholder="Type a message...">
-                        <button class="send-icon-btn" onclick="sendMessage()" title="Send">
-                            <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                        </button>
-                        <input type="file" id="media-image-input" accept="image/*" hidden>
-                        <input type="file" id="media-video-input" accept="video/*" hidden>
-                        <input type="file" id="media-audio-input" accept="audio/*" hidden>
+                        <input type="file" id="media-image-input" class="hidden" accept="image/*">
+                        <input type="file" id="media-video-input" class="hidden" accept="video/*">
+                        <input type="file" id="media-audio-input" class="hidden" accept="audio/*">
                     </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- ============ FULL PROFILE PAGE ============ -->
+    <div id="full-profile-modal" class="hidden">
+        <div class="fp-card">
+            <div class="fp-banner">
+                <button class="fp-close" onclick="closeFullProfile()">×</button>
+            </div>
+            <div class="fp-avatar-wrap">
+                <img id="fp-avatar" class="fp-avatar" src="https://placehold.co/150" alt="avatar">
+                <button id="fp-pen" class="fp-pen" onclick="triggerProfilePicChange()" title="Change picture">✏️</button>
+            </div>
+            <div id="fp-name" class="fp-name">—</div>
+            <div id="fp-username" class="fp-username">@—</div>
+            <div id="fp-stars" class="fp-stars">★ 0</div>
+            <div class="fp-info">
+                <div class="fp-info-row"><span class="fp-info-label">About</span><span id="fp-about" class="fp-info-value">—</span></div>
+                <div class="fp-info-row"><span class="fp-info-label">Role</span><span id="fp-role" class="fp-info-value">—</span></div>
+                <div class="fp-info-row"><span class="fp-info-label">Gender</span><span id="fp-gender" class="fp-info-value">—</span></div>
+            </div>
+            <div class="fp-actions" id="fp-actions">
+                <button class="fp-msg-btn" id="fp-msg-btn" onclick="messageFromProfile()">💬 Message</button>
+                <button class="fp-edit-btn" id="fp-edit-btn" onclick="openProfileSettingsModal()">⚙️ Edit</button>
+            </div>
+        </div>
+        <input type="file" id="fp-pic-input" class="hidden" accept="image/*">
+    </div>
+
+    <!-- ============ DM MODAL ============ -->
+    <div id="dm-modal" class="hidden">
+        <div class="dm-container dm-list-mode" id="dm-container">
+            <div class="dm-sidebar">
+                <div class="dm-sidebar-header">
+                    <h3>💬 Messages</h3>
+                    <button onclick="closeDM()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--text-color);">×</button>
+                </div>
+                <ul id="dm-conversations-list"></ul>
+            </div>
+            <div class="dm-chat">
+                <div class="dm-chat-header">
+                    <button class="close" onclick="backToDMList()">←</button>
+                    <img id="dm-chat-avatar" src="https://placehold.co/34" alt="">
+                    <span id="dm-chat-name" class="name">Select a conversation</span>
+                </div>
+                <div id="dm-messages"><div class="dm-empty">No conversation selected</div></div>
+                <div class="dm-input-row">
+                    <input id="dm-input" placeholder="Type a message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendDM();}">
+                    <button onclick="sendDM()">Send</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- ============================================================
-         MODALS
-         ============================================================ -->
+    <!-- ============ MODALS ============ -->
+
+    <!-- Create Group -->
     <div id="create-group-modal" class="modal-overlay hidden">
-        <div class="custom-modal">
-            <h4>Create New Classroom</h4>
-            <input type="text" id="group-name" placeholder="Classroom Name">
-            <input type="text" id="group-unique-id" placeholder="Unique ID (e.g. MATH101)">
-            <label style="font-size:14px;">Group Banner Picture: <input type="file" id="group-avatar" accept="image/*" style="margin-top:5px;"></label>
-            <div class="modal-buttons">
+        <div class="modal-card">
+            <h3>➕ Create Classroom</h3>
+            <label>Classroom Name</label>
+            <input type="text" id="group-name" placeholder="e.g. Physics 101">
+            <label>Unique ID</label>
+            <input type="text" id="group-unique-id" placeholder="e.g. phy101-2025">
+            <label>Classroom Picture</label>
+            <input type="file" id="group-avatar" accept="image/*">
+            <div class="modal-actions">
                 <button class="secondary" onclick="toggleCreateModal(false)">Cancel</button>
-                <button onclick="createGroup()" style="background:var(--wa-dark-green);border:none;">Create</button>
+                <button class="primary" onclick="createGroup()">Create</button>
             </div>
         </div>
     </div>
 
-    <div id="group-members-modal" class="modal-overlay hidden">
-        <div class="custom-modal">
-            <h4>Classroom Members</h4>
-            <div style="max-height:280px;overflow-y:auto;margin-bottom:15px;">
-                <ul id="classroom-members-list" style="list-style:none;padding:0;margin:0;"></ul>
+    <!-- Edit Group -->
+    <div id="edit-group-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>⚙️ Classroom Settings</h3>
+            <label>Classroom Name</label>
+            <input type="text" id="edit-group-name">
+            <label>Classroom Picture</label>
+            <input type="file" id="edit-group-avatar" accept="image/*">
+            <label>Chat Wallpaper</label>
+            <input type="file" id="edit-group-wallpaper" accept="image/*">
+            <label style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+                <input type="checkbox" id="restrict-messaging-toggle" style="width:auto;margin:0;">
+                Restrict messaging to teachers/admins only
+            </label>
+            <div class="modal-actions">
+                <button class="secondary" onclick="toggleGroupModal(false)">Cancel</button>
+                <button class="primary" onclick="saveGroupSettings()">Save</button>
             </div>
-            <div class="modal-buttons">
+        </div>
+    </div>
+
+    <!-- Leave Group -->
+    <div id="leave-group-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>🚪 Leave Classroom?</h3>
+            <p>Are you sure you want to leave this classroom? You'll need to be re-invited to join again.</p>
+            <div class="modal-actions">
+                <button class="secondary" onclick="toggleLeaveGroupModal(false)">Cancel</button>
+                <button class="danger" onclick="confirmLeaveGroup()">Leave</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Members -->
+    <div id="members-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>👥 Classroom Members</h3>
+            <ul id="classroom-members-list" style="list-style:none;padding:0;margin:0;"></ul>
+            <div class="modal-actions">
                 <button class="secondary" onclick="toggleMembersModal(false)">Close</button>
             </div>
         </div>
     </div>
 
+    <!-- Profile Settings -->
     <div id="profile-settings-modal" class="modal-overlay hidden">
-        <div class="custom-modal">
-            <h4>Profile Settings</h4>
-            <input type="text" id="profile-name-input" placeholder="Update Full Name">
-            <label style="font-size:14px;">Update Profile Picture: <input type="file" id="profile-avatar-input" accept="image/*" style="margin-top:5px;"></label>
-            <label class="toggle-row" for="dark-mode-toggle">
-                <span>Dark Mode Enable</span>
-                <span class="switch">
-                    <input type="checkbox" id="dark-mode-toggle" onchange="handleDarkModeToggle(this)">
-                    <span class="slider"></span>
-                </span>
+        <div class="modal-card">
+            <h3>⚙️ Profile Settings</h3>
+            <label>Display Name</label>
+            <input type="text" id="profile-name-input">
+            <label>Profile Picture</label>
+            <input type="file" id="profile-avatar-input" accept="image/*">
+            <label style="display:flex;align-items:center;gap:10px;margin-top:10px;">
+                <input type="checkbox" id="dark-mode-toggle" style="width:auto;margin:0;" onchange="handleDarkModeToggle(this)">
+                Dark Mode
             </label>
-            <div class="modal-buttons">
+            <div class="modal-actions">
                 <button class="secondary" onclick="toggleProfileModal(false)">Cancel</button>
-                <button onclick="saveProfileSettings()" style="background:var(--wa-teal);border:none;">Save Changes</button>
+                <button class="primary" onclick="saveProfileSettings()">Save</button>
             </div>
         </div>
     </div>
 
-    <div id="group-settings-modal" class="modal-overlay hidden">
-        <div class="custom-modal">
-            <h4>Classroom Settings</h4>
-            <input type="text" id="edit-group-name" placeholder="Update Classroom Name">
-            <label style="font-size:14px;">Update Group Profile Picture: <input type="file" id="edit-group-avatar" accept="image/*" style="margin-top:5px;"></label>
-            <label style="font-size:14px;">Change Chat Background (Wallpaper): <input type="file" id="edit-group-wallpaper" accept="image/*" style="margin-top:5px;"></label>
-            <label class="toggle-row" for="restrict-messaging-toggle">
-                <span>Only Admins / Teacher can send messages</span>
-                <span class="switch">
-                    <input type="checkbox" id="restrict-messaging-toggle">
-                    <span class="slider"></span>
-                </span>
-            </label>
-            <div class="modal-buttons">
-                <button class="secondary" onclick="toggleGroupModal(false)">Cancel</button>
-                <button onclick="saveGroupSettings()" style="background:var(--wa-dark-green);border:none;">Save Changes</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="member-profile-popup" class="modal-overlay hidden" onclick="closeMemberProfile()">
-        <div class="custom-modal member-profile-popup-content" onclick="event.stopPropagation();">
-            <img id="popup-member-avatar" class="large-avatar" src="" onclick="openFullScreenPreview(this.src)">
-            <h3 id="popup-member-name"></h3>
-            <span id="popup-member-role" class="role-badge-large"></span>
-            <div class="star-section">
-                <button id="star-btn" class="star-btn" onclick="toggleStar()">★</button>
-                <span id="star-count" class="star-count">0</span>
-                <span style="font-size:14px;opacity:0.7;">stars</span>
-            </div>
-            <div style="margin-top:20px;">
-                <button class="secondary" onclick="closeMemberProfile()">Close</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="leave-group-modal" class="modal-overlay hidden">
-        <div class="custom-modal" style="text-align:center;">
-            <h4>Leave Group</h4>
-            <p style="margin-bottom:20px;">You are about to leave this group. You can rejoin only if invited again.</p>
-            <div class="modal-buttons" style="justify-content:center;">
-                <button class="secondary" onclick="toggleLeaveGroupModal(false)">Cancel</button>
-                <button onclick="confirmLeaveGroup()" style="background:#d32f2f;border:none;color:white;">Leave Group</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="add-student-modal" class="modal-overlay hidden" style="z-index:470;">
-        <div class="custom-modal" style="max-width:420px;text-align:center;padding:30px 24px;">
-            <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--wa-teal) 0%,var(--wa-light-green) 100%);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 22px rgba(18,140,126,0.35);">
-                <svg viewBox="0 0 24 24" width="34" height="34" fill="white">
-                    <path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-            </div>
-            <h4 style="margin:0 0 6px;color:var(--text-color);font-size:20px;">Add Student</h4>
-            <p style="font-size:13px;opacity:0.7;margin:0 0 20px;line-height:1.5;">Enter the student's registered email to add them to this classroom</p>
-            <input type="email" id="add-student-email" placeholder="student@example.com" autocomplete="off"
-                   style="text-align:center;font-size:15px;height:50px;border-radius:14px;margin:0 0 18px;width:100%;background:var(--msg-search-bg);border:1.5px solid transparent;color:var(--text-color);transition:border-color 0.2s;"
-                   onfocus="this.style.borderColor='var(--wa-teal)'"
-                   onblur="this.style.borderColor='transparent'"
-                   onkeydown="if(event.key==='Enter'){event.preventDefault();submitAddStudent();}">
-            <div class="modal-buttons" style="justify-content:center;gap:10px;">
-                <button class="secondary" onclick="closeAddStudentModal()" style="flex:1;margin:0;border-radius:12px;height:46px;">Cancel</button>
-                <button onclick="submitAddStudent()" style="flex:1.6;margin:0;border-radius:12px;height:46px;background:linear-gradient(135deg,var(--wa-teal) 0%,var(--wa-light-green) 100%);border:none;color:white;font-weight:600;font-size:15px;">Add Student</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="wb-name-modal" class="modal-overlay hidden" style="z-index:450;">
-        <div class="custom-modal" style="max-width:400px;">
-            <h4>🖌️ New Whiteboard</h4>
-            <input type="text" id="wb-name-input" placeholder="Enter board name (e.g. Math Chapter 5)" autocomplete="off">
-            <div class="modal-buttons">
-                <button class="secondary" onclick="closeWbNamePrompt()">Cancel</button>
-                <button onclick="createWhiteboard()" style="background:var(--wa-teal);border:none;">Start Board</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="poll-create-modal" class="modal-overlay hidden" style="z-index:460;">
-        <div class="custom-modal" style="max-width:520px;">
-            <h4>📊 Create Poll</h4>
-            <input type="text" id="poll-question" placeholder="Ask a question..." autocomplete="off" maxlength="200">
-            <div id="poll-options-list" style="max-height:220px;overflow-y:auto;"></div>
-            <button type="button" onclick="addPollOptionField()" class="secondary"
-                    style="width:auto;padding:6px 14px;font-size:13px;margin-bottom:15px;background:#e8f5e9;color:#2e7d32;border:none;">
-                + Add Option
-            </button>
-            <div class="modal-buttons">
-                <button class="secondary" onclick="closePollCreateModal()">Cancel</button>
-                <button onclick="createPoll()" style="background:var(--wa-teal);border:none;">Create Poll</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="edit-message-modal" class="modal-overlay hidden" style="z-index:470;">
-        <div class="custom-modal" style="max-width:480px;">
-            <h4>✏️ Edit Message</h4>
-            <textarea id="edit-message-input"
-                      style="width:100%;min-height:110px;padding:12px;border-radius:8px;background:var(--msg-search-bg);color:var(--text-color);border:1px solid #ccc;font-family:inherit;font-size:14px;resize:vertical;margin-bottom:15px;"></textarea>
-            <div class="modal-buttons">
+    <!-- Edit Message -->
+    <div id="edit-message-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>✏️ Edit Message</h3>
+            <textarea id="edit-message-input" rows="3"></textarea>
+            <div class="modal-actions">
                 <button class="secondary" onclick="closeEditModal()">Cancel</button>
-                <button onclick="saveEditedMessage()" style="background:var(--wa-teal);border:none;">Save Changes</button>
+                <button class="primary" onclick="saveEditedMessage()">Save</button>
             </div>
         </div>
     </div>
 
-    <div id="incoming-call-popup" class="hidden">
-        <div class="incoming-call-card">
-            <img id="call-group-avatar" class="call-group-avatar" src="">
-            <h2 id="call-group-name"></h2>
-            <p>🔴 Your Class Started!</p>
-            <div class="call-actions">
-                <button class="btn-join" onclick="joinLiveClass()">Join Class</button>
-                <button class="btn-reject" onclick="closeIncomingCallPopup()">Reject</button>
+    <!-- Poll Create -->
+    <div id="poll-create-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>📊 Create Poll</h3>
+            <label>Question</label>
+            <input type="text" id="poll-question" placeholder="What do you think?">
+            <label>Options</label>
+            <div id="poll-options-list"></div>
+            <button type="button" onclick="addPollOptionField()" style="width:100%;background:var(--msg-search-bg);border:none;padding:8px;border-radius:8px;cursor:pointer;font-size:13px;">+ Add Option</button>
+            <div class="modal-actions">
+                <button class="secondary" onclick="closePollCreateModal()">Cancel</button>
+                <button class="primary" onclick="createPoll()">Create</button>
             </div>
         </div>
     </div>
 
-    <div id="image-preview-modal" class="modal-overlay hidden" onclick="closeImagePreview()">
-        <img id="image-preview-img" alt="preview" onclick="event.stopPropagation();">
-    </div>
-
-    <!-- ✅ Terms & Conditions Modal -->
-    <div id="terms-modal" class="modal-overlay hidden" onclick="closeTermsModal()">
-        <div class="custom-modal" style="max-width:620px; max-height:82vh; overflow-y:auto;" onclick="event.stopPropagation();">
-            <h4>📜 Terms &amp; Conditions</h4>
-            <div style="font-size:14px; line-height:1.7; color:var(--text-color);">
-                <p><strong>Last updated:</strong> 31 December, 2026</p>
-                <p><strong>1. Account Terms:</strong> You must provide accurate information when creating an account. Fake emails or impersonation will result in account termination.</p>
-                <p><strong>2. Age Requirement:</strong> Users under 13 must have parental consent to create an account.</p>
-                <p><strong>3. Content Policy:</strong> No obscene, violent, racist, religiously offensive, or bullying content is permitted. Violations will lead to permanent account suspension.</p>
-                <p><strong>4. Personal Data:</strong> We collect your name, email, profile picture, gender, role, and "About Yourself" — used only for platform functionality. We never sell your data to third parties.</p>
-                <p><strong>5. Classroom Data:</strong> Your classrooms, messages, whiteboards, polls, and media are stored on Supabase servers. Leaving a classroom or deleting your account removes that data.</p>
-                <p><strong>6. Account Suspension:</strong> We reserve the right to suspend or terminate accounts that violate these terms at any time.</p>
-                <p><strong>7. Disclaimer:</strong> MyClassroom is an educational platform. Content taught here is not a substitute for official curriculum. Use at your own responsibility.</p>
-                <p><strong>8. Contact:</strong> For questions, reach us via <a href="https://haqqul.vercel.app" target="_blank" style="color:var(--wa-teal);">Admin Support</a>.</p>
-                <hr style="margin:15px 0; border-color:var(--msg-search-bg);">
-                <p style="font-size:12px; opacity:0.7;">These terms may be updated at any time. Major changes will be communicated via email.</p>
-            </div>
-            <div class="modal-buttons">
-                <button onclick="closeTermsModal()" style="background:var(--wa-teal); border:none; color:white;">Close</button>
+    <!-- Add Student -->
+    <div id="add-student-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>➕ Add Student</h3>
+            <p style="font-size:13px;color:#888;">Enter the email of a registered student. They must have already signed up.</p>
+            <input type="email" id="add-student-email" placeholder="student@example.com">
+            <div class="modal-actions">
+                <button class="secondary" onclick="closeAddStudentModal()">Cancel</button>
+                <button class="primary" onclick="submitAddStudent()">Add</button>
             </div>
         </div>
     </div>
 
-    <!-- WHITEBOARD -->
-    <div id="whiteboard-modal" class="modal-overlay hidden">
+    <!-- Whiteboard Name -->
+    <div id="wb-name-modal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <h3>🖌️ New Whiteboard</h3>
+            <label>Board Name</label>
+            <input type="text" id="wb-name-input" placeholder="Untitled Board">
+            <div class="modal-actions">
+                <button class="secondary" onclick="closeWbNamePrompt()">Cancel</button>
+                <button class="primary" onclick="createWhiteboard()">Open Board</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Whiteboard -->
+    <div id="whiteboard-modal" class="hidden">
         <div id="whiteboard-window">
-            <div id="live-wb-info" style="display:none;background:linear-gradient(135deg,#128C7E,#25D366);color:white;padding:10px 16px;font-size:14px;font-weight:600;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
-                <span>👀 You're viewing the teacher's live whiteboard</span>
-                <button onclick="hideLiveWBForStudent()" style="background:white;color:#128C7E;border:none;padding:6px 14px;border-radius:16px;font-weight:700;cursor:pointer;font-size:12px;margin:0;width:auto;">Hide</button>
+            <div class="wb-header">
+                <span id="wb-title-label">🖌️ Whiteboard</span>
+                <div>
+                    <button onclick="wbToggleFullscreen()" id="wb-fs-btn">⛶</button>
+                    <button onclick="wbUndo()">↶ Undo</button>
+                    <button onclick="wbRedo()">↷ Redo</button>
+                    <button onclick="wbClear()">🗑️ Clear</button>
+                    <button onclick="wbSavePdf()">📄 PDF</button>
+                    <button onclick="wbSendToGroup()">📤 Send</button>
+                    <button onclick="closeWhiteboard()">✕ Close</button>
+                </div>
             </div>
             <div class="wb-toolbar">
-                <span class="wb-title" id="wb-title-label">Whiteboard</span>
-                <button id="wb-tool-select" onclick="wbSetTool('select')" title="Select / Move (V)">🖱️</button>
-                <button id="wb-tool-pen" class="active" onclick="wbSetTool('pen')" title="Pen (P)">✏️</button>
-                <button id="wb-tool-highlighter" onclick="wbSetTool('highlighter')" title="Highlighter (M)">🖍️</button>
-                <button id="wb-tool-eraser" onclick="wbSetTool('eraser')" title="Eraser (E)">🧽</button>
-                <span class="wb-divider"></span>
-                <button id="wb-tool-line" onclick="wbSetTool('line')" title="Line (L)">📏</button>
-                <button id="wb-tool-arrow" onclick="wbSetTool('arrow')" title="Arrow (A)">➡️</button>
-                <button id="wb-tool-rect" onclick="wbSetTool('rect')" title="Rectangle (R)">▭</button>
-                <button id="wb-tool-circle" onclick="wbSetTool('circle')" title="Circle (O)">◯</button>
-                <button id="wb-tool-triangle" onclick="wbSetTool('triangle')" title="Triangle (T)">△</button>
-                <span class="wb-divider"></span>
-                <button id="wb-tool-text" onclick="wbSetTool('text')" title="Text Box (X)">🅰️</button>
-                <button id="wb-tool-sticky" onclick="wbSetTool('sticky')" title="Sticky Note (N)">📝</button>
-                <button onclick="wbInsertImage()" title="Insert Image (I)">🖼️</button>
-                <span class="wb-divider"></span>
-                <input type="color" id="wb-color" value="#000000" title="Color">
-                <input type="color" id="wb-fill" value="#ffffff" title="Fill Color">
-                <input type="range" id="wb-size" min="1" max="30" value="3" title="Stroke Size">
-                <span class="wb-divider"></span>
-                <button onclick="wbUndo()" title="Undo (Ctrl+Z)">↶</button>
-                <button onclick="wbRedo()" title="Redo (Ctrl+Y)">↷</button>
-                <button onclick="wbDeleteSelected()" title="Delete Selected (Del)">🗙</button>
-                <button onclick="wbClear()" title="Clear All">🗑</button>
-                <button onclick="wbToggleFullscreen()" id="wb-fs-btn" title="Fullscreen">⛶</button>
-                <button onclick="wbSavePdf()" title="Save PDF">📄</button>
-                <button onclick="wbSendToGroup()" title="Send to Group">📤</button>
-                <button onclick="closeWhiteboard()" title="Close">✕</button>
+                <button id="wb-tool-select" onclick="wbSetTool('select')">↖ Select</button>
+                <button id="wb-tool-pan" onclick="wbSetTool('pan')">✋ Pan</button>
+                <button id="wb-tool-pen" onclick="wbSetTool('pen')" class="active">🖊 Pen</button>
+                <button id="wb-tool-highlighter" onclick="wbSetTool('highlighter')">🖍 Highlight</button>
+                <button id="wb-tool-eraser" onclick="wbSetTool('eraser')">🧽 Eraser</button>
+                <button id="wb-tool-line" onclick="wbSetTool('line')">― Line</button>
+                <button id="wb-tool-arrow" onclick="wbSetTool('arrow')">→ Arrow</button>
+                <button id="wb-tool-rect" onclick="wbSetTool('rect')">▭ Rect</button>
+                <button id="wb-tool-circle" onclick="wbSetTool('circle')">◯ Circle</button>
+                <button id="wb-tool-triangle" onclick="wbSetTool('triangle')">△ Triangle</button>
+                <button id="wb-tool-text" onclick="wbSetTool('text')">T Text</button>
+                <button id="wb-tool-sticky" onclick="wbSetTool('sticky')">📝 Sticky</button>
+                <button onclick="wbInsertImage()">🖼 Image</button>
+                <input type="color" id="wb-color" value="#000000" title="Stroke color">
+                <input type="color" id="wb-fill" value="#ffffff" title="Fill color">
+                <input type="range" id="wb-size" min="1" max="20" value="3" title="Stroke size" style="width:80px;">
+            </div>
+            <div id="live-wb-info">
+                <span>🔴 Live Whiteboard — View Only</span>
+                <button onclick="hideLiveWBForStudent()" style="margin-left:auto;background:var(--wa-teal);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Hide</button>
             </div>
             <div class="wb-canvas-wrap">
                 <canvas id="wb-canvas"></canvas>
@@ -1169,387 +1006,43 @@
         </div>
     </div>
 
-    <div id="recording-indicator" class="hidden">
-        <span class="rec-dot"></span>
-        <span>Recording...</span>
-        <button onclick="stopAudioRecording()">Stop &amp; Send</button>
-        <button class="cancel" onclick="cancelAudioRecording()">Cancel</button>
+    <!-- Meeting Room -->
+    <div id="meeting-room-panel" class="hidden">
+        <div id="meeting-room-header" style="display:none;">
+            <span>Live Class</span>
+            <button id="meeting-fs-btn" onclick="toggleMeetingFullscreen()">⛶ Full</button>
+            <button id="meeting-wb-btn" onclick="handleWBButton()">🖌️ Whiteboard</button>
+            <button onclick="leaveMeetingRoom()">Leave</button>
+        </div>
+        <iframe id="meeting-room-iframe" allow="camera; microphone; display-capture; autoplay"></iframe>
     </div>
 
-    <div id="meeting-room-panel" class="hidden">
-        <div id="meeting-room-header">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <span class="live-dot"></span>
-                <strong style="white-space:nowrap;">🔴 Live Class</strong>
-                <span id="meeting-room-status"></span>
-            </div>
-            <div style="display:flex;gap:8px;flex-shrink:0;">
-                <button class="meeting-action-btn" onclick="toggleMeetingFullscreen()" id="meeting-fs-btn">⛶ Full</button>
-                <button class="meeting-action-btn" onclick="handleWBButton()" id="meeting-wb-btn" style="display:none;">🖌️ Whiteboard</button>
-                <button class="meeting-end-btn" onclick="endLiveClass()" id="meeting-end-btn" style="display:none;">End Class</button>
-                <button class="meeting-action-btn" onclick="leaveMeetingRoom()" id="meeting-leave-btn" style="display:none;">Leave</button>
+    <!-- Incoming Call -->
+    <div id="incoming-call-popup" class="hidden">
+        <div class="incoming-card">
+            <img id="call-group-avatar" src="https://placehold.co/80" alt="">
+            <h3>🔴 Live Class Started!</h3>
+            <p id="call-group-name"></p>
+            <div class="incoming-actions">
+                <button class="decline" onclick="closeIncomingCallPopup()">Decline</button>
+                <button class="accept" onclick="joinLiveClass()">Join</button>
             </div>
         </div>
-        <div id="meeting-room-frame-wrap">
-            <iframe id="meeting-room-iframe"
-                    allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
-                    allowfullscreen></iframe>
-        </div>
+    </div>
+
+    <!-- Image Preview -->
+    <div id="image-preview-modal" class="hidden">
+        <button class="img-close" onclick="closeImagePreview()">×</button>
+        <img id="image-preview-img" src="" alt="">
+    </div>
+
+    <!-- Recording Indicator -->
+    <div id="recording-indicator" class="hidden">
+        <span>🔴 Recording...</span>
+        <button onclick="stopAudioRecording()">Stop</button>
+        <button onclick="cancelAudioRecording()">Cancel</button>
     </div>
 
     <script src="app.js"></script>
-    <script>
-        /* ==========================================
-           Small UI helper functions
-           ========================================== */
-        function toggleSettingsDropdown(e) {
-            e.stopPropagation();
-            document.getElementById('settings-dropdown').classList.toggle('hidden');
-        }
-        document.addEventListener('click', () => {
-            document.getElementById('settings-dropdown')?.classList.add('hidden');
-            document.getElementById('mobile-options-dropdown')?.classList.add('hidden');
-        });
-        function toggleCreateModal(s) { document.getElementById('create-group-modal').classList.toggle('hidden', !s); }
-        function toggleProfileModal(s) { document.getElementById('profile-settings-modal').classList.toggle('hidden', !s); }
-        function toggleGroupModal(s) { document.getElementById('group-settings-modal').classList.toggle('hidden', !s); }
-        function toggleMembersModal(s) { document.getElementById('group-members-modal').classList.toggle('hidden', !s); }
-        function toggleMobileOptions(e) {
-            e?.stopPropagation();
-            document.getElementById('mobile-options-dropdown').classList.toggle('hidden');
-        }
-        function closeMemberProfile() {
-            document.getElementById('member-profile-popup').classList.add('hidden');
-        }
-        function openFullScreenPreview(url) { window.open(url, '_blank'); }
-        function toggleLeaveGroupModal(s) {
-            document.getElementById('leave-group-modal').classList.toggle('hidden', !s);
-        }
-
-        /* ============================================================
-           ✅ NEW 3-STEP SIGNUP FLOW (form → OTP → profile)
-           ============================================================ */
-
-        // Live username preview
-        document.getElementById('signup-username')?.addEventListener('input', function () {
-            this.value = this.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
-            const pv = document.getElementById('signup-username-preview');
-            if (pv) pv.textContent = this.value || 'username';
-        });
-
-        window.forgotPassword = function () {
-            window.location.href = 'https://haqqul.pro.bd';
-        };
-
-        window.showSignupStep = function (step) {
-            if (step === 3) {
-                // Force hide app — app.js's showApp() may have run after SIGNED_IN
-                document.getElementById('app-container').classList.add('hidden');
-                document.getElementById('auth-container').classList.remove('hidden');
-            }
-            document.getElementById('login-form').classList.toggle('hidden', step !== 0);
-            document.getElementById('signup-form').classList.toggle('hidden', step !== 1);
-            document.getElementById('signup-otp-form').classList.toggle('hidden', step !== 2);
-            document.getElementById('signup-profile-form').classList.toggle('hidden', step !== 3);
-            if (step === 2) {
-                const email = sessionStorage.getItem('signup_email') || '';
-                const emailDisplay = document.getElementById('otp-email-display');
-                if (emailDisplay) emailDisplay.textContent = email;
-                setTimeout(() => document.getElementById('otp-input')?.focus(), 150);
-            }
-        };
-
-        window.registerUser = async function () {
-            if (!window.captchaToken) {
-                alert('⚠️ Please complete the captcha verification first.');
-                return;
-            }
-
-            const nameEl = document.getElementById('signup-name');
-            const userEl = document.getElementById('signup-username');
-            const emailEl = document.getElementById('signup-email');
-            const passEl = document.getElementById('signup-password');
-            const confirmEl = document.getElementById('signup-confirm-password');
-            const avatarEl = document.getElementById('signup-avatar');
-
-            const name = nameEl ? nameEl.value.trim() : '';
-            const username = (userEl?.value || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
-            const email = emailEl ? emailEl.value.trim() : '';
-            const password = passEl ? passEl.value : '';
-            const confirmPassword = confirmEl ? confirmEl.value : '';
-            const avatarFile = avatarEl && avatarEl.files[0];
-
-            // Validation (outside try/finally → token NOT reset)
-            if (!name || !email || !password) return alert("Please fill all required fields!");
-            if (password !== confirmPassword) return alert("Passwords don't match!");
-            if (!/^[a-z0-9][a-z0-9-]{2,29}$/.test(username)) {
-                return alert("Username: 3–30 characters, only a-z, 0-9, and -");
-            }
-
-            // Check username availability
-            try {
-                const { data: existing } = await supabaseClient
-                    .from('mycls_sites').select('username').eq('username', username).maybeSingle();
-                if (existing) return alert(`❌ "${username}.mycls.top" already taken. Try another username.`);
-            } catch (e) { /* ignore lookup errors */ }
-
-            try {
-                // Upload avatar (optional)
-                let avatarUrl = "https://placehold.co/150";
-                if (avatarFile) {
-                    const filePath = `avatars/${Date.now()}_${avatarFile.name}`;
-                    const { error: uploadErr } = await supabaseClient.storage
-                        .from('classroom_uploads').upload(filePath, avatarFile);
-                    if (uploadErr) return alert(`Image upload failed: ${uploadErr.message}`);
-                    avatarUrl = supabaseClient.storage.from('classroom_uploads')
-                        .getPublicUrl(filePath).data.publicUrl;
-                }
-
-                // Signup — with onboarding_complete: false
-                const { data, error: signUpErr } = await supabaseClient.auth.signUp({
-                    email, password,
-                    options: {
-                        data: {
-                            name,
-                            avatar_url: avatarUrl,
-                            username,
-                            onboarding_complete: false
-                        },
-                        captchaToken: window.captchaToken
-                    }
-                });
-                if (signUpErr) return alert(signUpErr.message);
-                if (!data.user) return alert("Signup failed. Please try again.");
-
-                // Store state in sessionStorage for steps 2 & 3
-                sessionStorage.setItem('signup_email', email);
-                sessionStorage.setItem('signup_username', username);
-                sessionStorage.setItem('signup_avatar', avatarUrl);
-                sessionStorage.setItem('signup_name', name);
-
-                // If a session already exists (autoconfirm), skip OTP
-                if (data.session) {
-                    showSignupStep(3);
-                } else {
-                    showSignupStep(2);
-                }
-            } finally {
-                resetTurnstile();
-            }
-        };
-
-        window.verifySignupOTP = async function () {
-            const otp = (document.getElementById('otp-input').value || '').trim();
-            if (!otp) return alert('Please enter the OTP code.');
-            const email = sessionStorage.getItem('signup_email');
-            if (!email) return alert('Session expired. Please restart signup.');
-
-            try {
-                const { data, error } = await supabaseClient.auth.verifyOtp({
-                    email, token: otp, type: 'signup'
-                });
-                if (error) return alert('❌ ' + error.message);
-
-                // On success — show profile completion step
-                showSignupStep(3);
-            } catch (e) {
-                alert('OTP verification failed: ' + e.message);
-            }
-        };
-
-        window.resendOTP = async function () {
-            const email = sessionStorage.getItem('signup_email');
-            if (!email) return alert('No signup in progress. Please restart.');
-            const { error } = await supabaseClient.auth.resend({ type: 'signup', email });
-            if (error) return alert(error.message);
-            alert('✅ A new OTP code has been sent to your email.');
-        };
-
-        window.completeSignup = async function () {
-            const gender = document.querySelector('input[name="signup-gender"]:checked')?.value;
-            const role = document.querySelector('input[name="signup-role"]:checked')?.value;
-            const about = (document.getElementById('signup-about').value || '').trim();
-            const termsChecked = document.getElementById('signup-terms').checked;
-
-            if (!gender) return alert('Please select your gender.');
-            if (!role) return alert('Please select your role.');
-            const wordCount = about.split(/\s+/).filter(w => w.length > 0).length;
-            if (wordCount < 10) return alert(`Please write at least 10 words about yourself (currently ${wordCount}).`);
-            if (!termsChecked) return alert('You must accept the Terms & Conditions to continue.');
-
-            try {
-                const { data: { user: authUser } } = await supabaseClient.auth.getUser();
-                if (!authUser) return alert('Session expired. Please log in again.');
-
-                const now = new Date().toISOString();
-
-                // Update user metadata
-                const { error: authErr } = await supabaseClient.auth.updateUser({
-                    data: {
-                        gender, role, about,
-                        terms_accepted: true,
-                        terms_accepted_at: now,
-                        onboarding_complete: true
-                    }
-                });
-                if (authErr) return alert('Update failed: ' + authErr.message);
-
-                // Pull username/name/avatar from metadata (with sessionStorage fallback)
-                const meta = authUser.user_metadata || {};
-                const username = meta.username || sessionStorage.getItem('signup_username');
-                const name = meta.name || sessionStorage.getItem('signup_name');
-                const avatarUrl = meta.avatar_url || sessionStorage.getItem('signup_avatar') || 'https://placehold.co/150';
-                const email = authUser.email || '';
-
-                // Upsert profile
-                const { error: profErr } = await supabaseClient.from('profiles').upsert({
-                    id: authUser.id,
-                    name, avatar_url: avatarUrl, email,
-                    gender, role, about,
-                    terms_accepted: true,
-                    terms_accepted_at: now
-                }, { onConflict: 'id' });
-                if (profErr) console.warn('Profile upsert warning:', profErr.message);
-
-                // Claim subdomain (may fail with 23505 if collision)
-                if (username) {
-                    const { error: siteErr } = await supabaseClient
-                        .from('mycls_sites')
-                        .insert({ user_id: authUser.id, username });
-                    if (siteErr) {
-                        if (siteErr.code === '23505') {
-                            alert(`❌ "${username}.mycls.top" was just taken by someone else.\nPlease pick a different username later from your profile settings.`);
-                        } else {
-                            console.warn('Subdomain claim warning:', siteErr.message);
-                        }
-                    }
-                }
-
-                alert(`✅ Account created successfully!\n\n🎉 Your site: ${username}.mycls.top`);
-                sessionStorage.removeItem('signup_email');
-                sessionStorage.removeItem('signup_username');
-                sessionStorage.removeItem('signup_avatar');
-                sessionStorage.removeItem('signup_name');
-                location.reload();
-            } catch (e) {
-                alert('Completion failed: ' + e.message);
-            }
-        };
-
-        window.showTermsModal = function () {
-            document.getElementById('terms-modal').classList.remove('hidden');
-        };
-        window.closeTermsModal = function () {
-            document.getElementById('terms-modal').classList.add('hidden');
-        };
-
-        /* ============================================================
-           ✅ LOGIN — CAPTCHA-SAFE WRAPPER AROUND app.js loginUser()
-           ============================================================ */
-        const __origLoginUser = window.loginUser;
-        window.loginUser = async function () {
-            if (!window.captchaToken) {
-                alert('⚠️ Please complete the captcha verification first.');
-                return;
-            }
-            if (typeof __origLoginUser !== 'function') {
-                console.warn('[MyClassroom] app.js-এ loginUser() পাওয়া যায়নি।');
-                return;
-            }
-            return await __origLoginUser.apply(this, arguments);
-        };
-
-        /* ============================================================
-           STEP 3: SSO AUTHORIZE ENDPOINT
-           ============================================================ */
-        (function () {
-            'use strict';
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('sso_authorize') !== '1') return;
-            const redirectUri = params.get('redirect_uri');
-            const state = params.get('state');
-            if (!redirectUri || !state) {
-                document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ Invalid SSO request</h2>';
-                return;
-            }
-            sessionStorage.setItem('__sso_pending', JSON.stringify({ redirectUri, state }));
-            try { window.history.replaceState({}, '', window.location.pathname); } catch (e) {}
-            (async () => {
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                if (session) await window.__ssoComplete(redirectUri, state);
-            })();
-        })();
-
-        let __ssoInProgress = false;
-        window.__ssoComplete = async function (redirectUri, state) {
-            if (__ssoInProgress) return;
-            __ssoInProgress = true;
-            try {
-                const { data: { session } } = await supabaseClient.auth.getSession();
-                if (!session) {
-                    sessionStorage.setItem('__sso_pending', JSON.stringify({ redirectUri, state }));
-                    __ssoInProgress = false;
-                    return;
-                }
-                const { data: client, error: whitelistErr } = await supabaseClient
-                    .from('sso_clients').select('id, redirect_uri')
-                    .eq('redirect_uri', redirectUri).maybeSingle();
-                if (whitelistErr || !client) {
-                    document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ Untrusted redirect_uri</h2>';
-                    return;
-                }
-                const code = crypto.randomUUID();
-                const expires = new Date(Date.now() + 2 * 60 * 1000).toISOString();
-                const { error } = await supabaseClient.from('sso_codes').insert({
-                    code, user_id: session.user.id, redirect_uri: redirectUri, state, expires_at: expires
-                });
-                if (error) {
-                    document.body.innerHTML = '<h2 style="padding:40px;text-align:center;font-family:system-ui">❌ SSO failed: ' + error.message + '</h2>';
-                    return;
-                }
-                sessionStorage.removeItem('__sso_pending');
-                window.location.href = redirectUri + '?code=' + encodeURIComponent(code) + '&state=' + encodeURIComponent(state);
-            } catch (e) {
-                console.error('SSO error:', e);
-                __ssoInProgress = false;
-            }
-        };
-
-        /* ============================================================
-           ✅ AUTH STATE CHANGE HANDLER
-           - Onboarding check — force step 3 if incomplete
-           - Reset Turnstile on SIGNED_IN
-           - Resume pending SSO
-           ============================================================ */
-        supabaseClient.auth.onAuthStateChange((event, session) => {
-            // ✅ Onboarding check — force step 3 if incomplete
-            if (event === 'SIGNED_IN' && session?.user) {
-                const meta = session.user.user_metadata || {};
-                if (meta.onboarding_complete === false) {
-                    document.getElementById('app-container').classList.add('hidden');
-                    document.getElementById('auth-container').classList.remove('hidden');
-                    if (typeof showSignupStep === 'function') showSignupStep(3);
-                }
-            }
-
-            // ✅ Reset Turnstile after real login
-            if (event === 'SIGNED_IN' && window.captchaToken) {
-                console.log('[Auth] SIGNED_IN — resetting Turnstile');
-                window.captchaToken = null;
-                resetTurnstile();
-            }
-
-            // ✅ Resume SSO if pending
-            if (!session) return;
-            const pending = sessionStorage.getItem('__sso_pending');
-            if (!pending) return;
-            try {
-                const { redirectUri, state } = JSON.parse(pending);
-                window.__ssoComplete(redirectUri, state);
-            } catch (e) {
-                console.error('SSO resume failed:', e);
-            }
-        });
-    </script>
 </body>
 </html>
