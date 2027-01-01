@@ -1551,5 +1551,218 @@
             }
         });
     </script>
+<style>
+/* ===== নতুন UI (আগের কোড অপরিবর্তিত) ===== */
+#auth-container:not(.hidden){display:grid;grid-template-columns:1.15fr 1fr;align-items:center;max-width:none;min-height:100vh;margin:0;padding:0;border-radius:0;box-shadow:none;background:var(--card-bg,#fff)}
+#auth-container>div:not(.auth-art){grid-column:2;grid-row:1;width:min(400px,100% - 40px);margin:24px auto}
+#auth-container input:not([type=radio]):not([type=checkbox]){border-radius:12px}
+#auth-container button{border-radius:12px}
+.auth-art{grid-column:1;grid-row:1;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;padding:40px 24px;color:#fff;background:radial-gradient(circle at 15% 10%,#0b8a66,transparent 55%),#063f31}
+.auth-art h2{color:#fff;margin:0;font-size:clamp(26px,3.2vw,42px);line-height:1.2;text-align:center}
+.auth-art p{color:#cfe9df;margin:0;text-align:center;max-width:440px}
+.board{width:min(480px,100%);background:#fff;color:#0d2b22;border-radius:20px;overflow:hidden;box-shadow:0 30px 60px #0006}
+.board-top{display:flex;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #e3ece8;font-weight:700}
+.live{color:#d8233a}.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#f42a41;margin-right:6px;animation:pulse 1.4s infinite}
+.board svg{display:block;width:100%;height:auto;background:#f6faf8}
+.board .draw *{fill:none;stroke:#006a4e;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:draw 1.8s ease both}
+.board .draw .red{stroke:#f42a41;animation-delay:.6s}
+.seats{display:flex;gap:8px;padding:12px 18px;align-items:center;font-size:13px}
+.seats i{width:30px;height:30px;border-radius:50%;background:#006a4e;position:relative;overflow:hidden}
+.seats i::before,.seats i::after{content:"";position:absolute;left:9px;top:6px;width:12px;height:12px;border-radius:50%;background:#fff}
+.seats i::after{left:5px;top:20px;width:20px;height:20px}
+.seats i:nth-child(2){background:#f42a41}.seats i:nth-child(3){background:#d99100}.seats i:nth-child(4){background:#2867b2}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes pulse{50%{opacity:.25}}
+@media(max-width:768px){#auth-container:not(.hidden){grid-template-columns:1fr;align-content:start}#auth-container>div:not(.auth-art){grid-column:1;grid-row:2}.auth-art{grid-column:1;padding:20px 14px;gap:12px}.board{max-width:340px}#welcome-user{display:none}}
+@media(prefers-reduced-motion:reduce){.auth-art *{animation:none!important}}
+header{background:linear-gradient(110deg,#00513c,#007a5a)}
+#user-avatar{cursor:pointer;width:42px!important;height:42px!important}
+.header-actions{flex-direction:row;align-items:center;gap:12px}
+.sidebar .search-wrapper input{border-radius:999px}
+#my-groups-list li{border-radius:12px;margin:2px 8px}
+#image-preview-modal{z-index:600!important}
+.x-btn{width:auto!important;margin:0!important;border:0;border-radius:999px;padding:9px 20px;background:#006a4e;color:#fff;cursor:pointer;font-size:14px}
+.x-full{position:fixed;inset:0;z-index:440;background:var(--card-bg,#fff);color:var(--text-color,#122);overflow:auto}
+.x-top{display:flex;gap:10px;align-items:center;padding:10px 14px;background:#006a4e;color:#fff}.x-top strong{flex:1}
+.x-cover{height:170px;background:#006a4e radial-gradient(circle at 78% 55%,#f42a41 0 58px,transparent 59px)}
+.x-body{max-width:640px;margin:-70px auto 30px;padding:0 18px;text-align:center}
+.x-pic{position:relative;width:140px;margin:auto}.x-pic img{width:140px;height:140px;border-radius:50%;object-fit:cover;border:5px solid var(--card-bg,#fff)}
+.x-pic button{position:absolute;right:0;bottom:4px;padding:8px 11px!important}
+.x-row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.x-info{text-align:left;border-top:1px solid #8884}.x-info div{padding:12px 4px;border-bottom:1px solid #8884;overflow-wrap:anywhere}.x-info small{display:block;opacity:.65}
+#dm{display:flex;flex-direction:column;overflow:hidden}#dm .cols{flex:1;display:flex;min-height:0}
+#dm-list{width:300px;overflow:auto;border-right:1px solid #8884}
+.dm-item{display:flex;gap:10px;align-items:center;padding:10px;cursor:pointer}.dm-item img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+#dm-pane{flex:1;display:flex;flex-direction:column;min-width:0}#dm-msgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.dm-b{max-width:75%;padding:8px 13px;border-radius:16px;background:#8883;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.dm-b.me{align-self:flex-end;background:#006a4e;color:#fff}
+#dm-form{display:flex;gap:8px;padding:10px}#dm-form input{margin:0;flex:1}
+#dm-name{padding:10px 14px;font-weight:700;border-bottom:1px solid #8884}
+@media(max-width:700px){#dm-list{width:100%}#dm-pane{display:none}#dm.open #dm-list{display:none}#dm.open #dm-pane{display:flex}}
+</style>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (text, fn) => { const b = make('button', 'x-btn', text); b.type = 'button'; b.onclick = fn; return b; };
+const PH = 'https://placehold.co/150';
+
+/* --- Login art --- */
+const P = (d, red) => `<path pathLength="1" ${red ? 'class="red"' : ''} d="${d}"/>`;
+const lessons = [
+ ['Science', P('M165 45h50M175 45v50l-40 75q-4 12 10 12h90q14 0 10-12l-40-75V45') + P('M152 140q20-12 38 0t38 0', 1) + P('M250 75a8 8 0 1 0 .1 0M268 45a5 5 0 1 0 .1 0', 1)],
+ ['Technical skills', P('M120 60h140v100H120zM100 178h180') + P('M165 88l-24 22 24 22M215 88l24 22-24 22M200 82l-20 56', 1)],
+ ['Mathematics', P('M90 170h200M110 185V35') + P('M110 170Q190 165 260 45', 1) + P('M150 55l30 30M180 55l-30 30')],
+ ['Language and literature', P('M190 70q-40-25-90-8v105q50-17 90 8q40-25 90-8V62q-50-17-90 8v105') + P('M120 92q25-6 48 4M120 118q25-6 48 4M212 96q22-10 48-4M212 122q22-10 48-4', 1)]
+];
+const auth = $('auth-container');
+if (auth) {
+  const art = make('div', 'auth-art'); auth.prepend(art);
+  art.innerHTML = '<h2>Teach any subject.<br>Learn from anywhere.</h2><div class="board"><div class="board-top"><span id="art-sub"></span><span class="live">Live class</span></div><svg id="art-svg" viewBox="0 0 380 210" aria-hidden="true"></svg><div class="seats"><i></i><i></i><i></i><i></i><span>Students learning together</span></div></div><p>MyClassroom is a modern way to learn in Bangladesh. Anyone can run a class and share what they know.</p>';
+  let n = 0;
+  const draw = () => { const [name, paths] = lessons[n++ % lessons.length]; $('art-sub').textContent = name; $('art-svg').innerHTML = `<g class="draw">${paths}</g>`; };
+  draw(); setInterval(() => { if (!auth.classList.contains('hidden')) draw(); }, 4500);
+}
+
+/* --- Full profile --- */
+async function openProfile(id, fallback = {}) {
+  if (!currentUser || !id) return;
+  $('xp')?.remove(); $('group-members-modal')?.classList.add('hidden');
+  const mine = id === currentUser.id;
+  const page = make('div', 'x-full'); page.id = 'xp';
+  page.append(make('div', 'x-top', 'লোড হচ্ছে…')); document.body.append(page);
+  const [p, s, st, given] = await Promise.all([
+    supabaseClient.from('profiles').select('name, avatar_url, gender, role, about').eq('id', id).maybeSingle(),
+    supabaseClient.from('mycls_sites').select('username').eq('user_id', id).maybeSingle(),
+    supabaseClient.from('user_stars').select('*', { count: 'exact', head: true }).eq('receiver_user_id', id),
+    supabaseClient.from('user_stars').select('id').eq('giver_user_id', currentUser.id).eq('receiver_user_id', id).maybeSingle()
+  ]);
+  if (!page.isConnected) return;
+  const meta = mine ? currentUser.user_metadata : {};
+  const d = { ...fallback, ...meta, ...(p.data || {}) };
+  const site = s.data?.username || meta.username;
+  const top = make('div', 'x-top'); top.append(btn('← ফিরে যান', () => page.remove()), make('strong', '', 'Profile'));
+  const body = make('div', 'x-body'), pic = make('div', 'x-pic'), img = make('img');
+  img.src = d.avatar_url || PH; img.alt = 'Profile picture'; img.onclick = () => openImagePreview(img.src); pic.append(img);
+  if (mine) {
+    const file = make('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+    const pen = btn('✏️', () => file.click()); pen.title = 'ছবি পরিবর্তন করুন';
+    file.onchange = () => changeAvatar(file.files[0], img); pic.append(pen, file);
+  }
+  const row = make('div', 'x-row');
+  if (!mine) {
+    const star = btn(given.data ? '★ Star দেওয়া হয়েছে' : '☆ Star দিন', async () => {
+      star.disabled = true; currentPopupMemberId = id; await toggleStar(); openProfile(id, fallback);
+    });
+    row.append(btn('💬 Message', () => { page.remove(); openDM(id); }), star);
+  }
+  const info = make('div', 'x-info');
+  const add = (label, value, href) => { const r = make('div'); r.append(make('small', '', label));
+    const v = make(href ? 'a' : 'span', '', value || 'দেওয়া হয়নি'); if (href) { v.href = href; v.target = '_blank'; v.rel = 'noopener'; } r.append(v); info.append(r); };
+  add('About', d.about); add('Role', d.role); add('Gender', d.gender);
+  add('Sub domain', site && `${site}.mycls.top`, site && `https://${site}.mycls.top`);
+  body.append(pic, make('h2', '', d.name || 'Unknown'), make('p', '', `★ ${st.count || 0} stars`), row, info);
+  page.replaceChildren(top, make('div', 'x-cover'), body);
+}
+async function changeAvatar(file, img) {
+  if (!file) return;
+  const path = `avatars/${currentUser.id}_${Date.now()}`;
+  const store = supabaseClient.storage.from('classroom_uploads');
+  const up = await store.upload(path, file, { contentType: file.type });
+  if (up.error) return alert('Upload failed: ' + up.error.message);
+  const url = store.getPublicUrl(path).data.publicUrl;
+  const { data, error } = await supabaseClient.auth.updateUser({ data: { avatar_url: url } });
+  if (error) return alert(error.message);
+  const res = await supabaseClient.from('profiles').update({ avatar_url: url }).eq('id', currentUser.id);
+  if (res.error) alert(res.error.message);
+  currentUser = data.user; img.src = $('user-avatar').src = url;
+}
+window.showMemberProfile = m => openProfile(m.user_id, { name: m.name, avatar_url: m.avatar_url, role: m.role });
+$('user-avatar').onclick = () => openProfile(currentUser.id);
+
+/* --- Personal chat --- */
+let peer = null;
+const dm = make('div', 'x-full hidden'); dm.id = 'dm';
+dm.innerHTML = '<div class="x-top"><strong>Messages</strong></div><div class="cols"><div id="dm-list"></div><div id="dm-pane"><div id="dm-name">একটি চ্যাট বেছে নিন</div><div id="dm-msgs"></div><form id="dm-form" class="hidden"><input id="dm-input" placeholder="মেসেজ লিখুন" autocomplete="off" maxlength="2000"></form></div></div>';
+document.body.append(dm);
+dm.firstChild.append(btn('✕ বন্ধ', () => { dm.classList.add('hidden'); peer = null; }));
+const send = btn('পাঠান'); send.type = 'submit'; $('dm-form').append(send);
+const icon = btn('💬 ', () => openDM()); icon.title = 'Messages'; icon.style.padding = '6px 12px';
+const badge = make('span', 'notification-badge hidden', '0'); icon.append(badge);
+document.querySelector('.header-actions').prepend(icon);
+
+async function refreshDM() {
+  if (!currentUser) return;
+  const me = currentUser.id;
+  const { data, error } = await supabaseClient.from('direct_messages').select('*').or(`sender_id.eq.${me},receiver_id.eq.${me}`).order('created_at', { ascending: false }).limit(500);
+  if (error) { $('dm-list').textContent = 'চ্যাট চালু হয়নি। setup.sql রান করুন।'; return; }
+  const unread = data.filter(m => m.receiver_id === me && !m.read_at);
+  badge.textContent = unread.length; badge.classList.toggle('hidden', !unread.length);
+  if (dm.classList.contains('hidden')) return;
+  const ids = [...new Set(data.map(m => m.sender_id === me ? m.receiver_id : m.sender_id).concat(peer || []))];
+  const { data: people } = await supabaseClient.from('profiles').select('id, name, avatar_url').in('id', ids);
+  const byId = Object.fromEntries((people || []).map(x => [x.id, x]));
+  $('dm-list').replaceChildren(...ids.map(id => {
+    const item = make('div', 'dm-item'), img = make('img'); img.src = byId[id]?.avatar_url || PH; img.alt = '';
+    const count = unread.filter(m => m.sender_id === id).length;
+    item.append(img, make('span', '', (byId[id]?.name || 'Unknown') + (count ? ` (${count} নতুন)` : '')));
+    item.onclick = () => openDM(id); return item;
+  }));
+  if (!ids.length) $('dm-list').textContent = 'কারো প্রোফাইলে গিয়ে Message চাপলে চ্যাট শুরু হবে।';
+  if (!peer) return;
+  const openId = peer;
+  $('dm-name').textContent = byId[openId]?.name || 'Unknown';
+  const box = $('dm-msgs');
+  box.replaceChildren(...data.filter(m => m.sender_id === openId || m.receiver_id === openId).reverse().map(m => make('div', 'dm-b' + (m.sender_id === me ? ' me' : ''), m.body)));
+  box.scrollTop = box.scrollHeight;
+  if (unread.some(m => m.sender_id === openId)) {
+    const r = await supabaseClient.from('direct_messages').update({ read_at: new Date().toISOString() }).eq('sender_id', openId).eq('receiver_id', me).is('read_at', null);
+    if (!r.error) refreshDM();
+  }
+}
+function openDM(id) {
+  peer = id || null; dm.classList.remove('hidden'); dm.classList.toggle('open', !!peer);
+  $('dm-form').classList.toggle('hidden', !peer); $('dm-msgs').replaceChildren();
+  $('dm-name').textContent = 'একটি চ্যাট বেছে নিন'; refreshDM();
+}
+$('dm-form').onsubmit = async e => {
+  e.preventDefault();
+  const input = $('dm-input'), body = input.value.trim(); if (!body || !peer) return;
+  input.value = '';
+  const { error } = await supabaseClient.from('direct_messages').insert([{ sender_id: currentUser.id, receiver_id: peer, body }]);
+  if (error) { input.value = body; return alert('মেসেজ যায়নি: ' + error.message); }
+  refreshDM();
+};
+if (typeof supabaseClient !== 'undefined') {
+supabaseClient.channel('dm-live').on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => refreshDM()).subscribe();
+supabaseClient.auth.onAuthStateChange((ev, session) => { if (session) setTimeout(refreshDM, 500); });
+}
+
+/* --- বাইরে চাপলে popup বন্ধ --- */
+const menus = [['settings-dropdown', '.settings-dropdown-container'], ['notification-panel', '[onclick*="toggleNotifications"]'], ['plus-menu', '#plus-btn'], ['mobile-options-dropdown', '[onclick*="MobileOptions"]'], ['search-result', '.messenger-search-box']];
+document.addEventListener('click', e => {
+  menus.forEach(([id, trigger]) => { const m = $(id);
+    if (!m || m.contains(e.target) || e.target.closest(trigger)) return;
+    m.classList.add('hidden'); if (id === 'plus-menu') $('plus-btn')?.classList.remove('open'); });
+  if (e.target.classList?.contains('modal-overlay') && e.target.id !== 'whiteboard-modal') e.target.classList.add('hidden');
+}, true);
+
+/* --- Search করার পর ঘর খালি --- */
+const search = window.searchGroup;
+window.searchGroup = async () => { const input = $('search-id'), used = input.value; await search(); if (input.value === used) input.value = ''; };
+$('search-id').addEventListener('keydown', e => { if (e.key === 'Enter') searchGroup(); });
+})();
+</script>
+<style>
+/* মোবাইল: animation পেছনে, login কাচের মতো সামনে */
+@media(max-width:768px){
+#auth-container:not(.hidden){display:block;position:relative;min-height:100dvh;padding:180px 14px 24px;box-sizing:border-box;background:transparent}
+#auth-container .auth-art{position:fixed;inset:0;z-index:0;justify-content:flex-start;padding:22px 14px}
+#auth-container>div:not(.auth-art){position:relative;z-index:1;width:100%;max-width:420px;margin:0 auto;box-sizing:border-box;padding:22px 18px;border-radius:24px;background:rgba(255,255,255,.68);border:1px solid rgba(255,255,255,.6);-webkit-backdrop-filter:blur(9px);backdrop-filter:blur(9px);box-shadow:0 18px 50px #0006;color:#0d2b22}
+#auth-container>div:not(.auth-art) :is(h3,p,label,span){color:#0d2b22!important}
+#auth-container input:not([type=radio]):not([type=checkbox]),#auth-container textarea{background:rgba(255,255,255,.85)!important;color:#0d2b22!important}
+body.dark-mode #auth-container>div:not(.auth-art){background:rgba(10,28,22,.7);border-color:#fff3;color:#eef8f4}
+body.dark-mode #auth-container>div:not(.auth-art) :is(h3,p,label,span){color:#eef8f4!important}
+body.dark-mode #auth-container input:not([type=radio]):not([type=checkbox]),body.dark-mode #auth-container textarea{background:rgba(0,0,0,.4)!important;color:#fff!important}
+}
+</style>
 </body>
 </html>
