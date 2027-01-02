@@ -1402,7 +1402,7 @@
                 const { error: profErr } = await supabaseClient.from('profiles').upsert({
                     id: authUser.id,
                     name, avatar_url: avatarUrl, email,
-                    gender, role, about,
+                    gender, role, about, ...Object.fromEntries(['contact', 'dob', 'address'].map(k => [k, document.getElementById('signup-' + k)?.value.trim()]).filter(x => x[1])),
                     terms_accepted: true,
                     terms_accepted_at: now
                 }, { onConflict: 'id' });
@@ -1639,7 +1639,8 @@ async function openProfile(id, fallback = {}) {
   const site = s.data?.username || meta.username;
   const top = make('div', 'x-top'); top.append(btn('← ফিরে যান', () => page.remove()), make('strong', '', 'Profile'));
   const body = make('div', 'x-body'), pic = make('div', 'x-pic'), img = make('img');
-  img.src = d.avatar_url || PH; img.alt = 'Profile picture'; img.onerror = () => { img.onerror = null; img.src = PH; }; img.onclick = () => openImagePreview(img.src); pic.append(img);
+  img.src = [p.data?.avatar_url, meta.avatar_url, fallback.avatar_url].find(u => u && !u.includes('placehold.co')) || PH;
+  const photo = img.src; img.alt = 'Profile picture'; img.onerror = () => { img.onerror = null; img.src = PH; if (mine) { const a = make('a', '', 'ছবিটি load হচ্ছে না — লিংক খুলে কারণ দেখুন'); a.href = photo; a.target = '_blank'; a.rel = 'noopener'; pic.after(a); } }; img.onclick = () => openImagePreview(img.src); pic.append(img);
   if (mine) {
     const file = make('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
     const pen = btn('✏️', () => file.click()); pen.title = 'ছবি পরিবর্তন করুন';
@@ -1647,16 +1648,24 @@ async function openProfile(id, fallback = {}) {
   }
   const row = make('div', 'x-row');
   if (!mine) {
-    const star = btn(given.data ? '★ Star দেওয়া হয়েছে' : '☆ Star দিন', async () => {
-      star.disabled = true; currentPopupMemberId = id; await toggleStar(); openProfile(id, fallback);
-    });
-    row.append(btn('💬 Message', () => { page.remove(); openDM(id); }), star);
+    row.append(btn('💬 Message', () => { page.remove(); openDM(id); }));
   }
   const info = make('div', 'x-info');
   const add = (label, value, href) => { const r = make('div'); r.append(make('small', '', label));
     const v = make(href ? 'a' : 'span', '', value || 'দেওয়া হয়নি'); if (href) { v.href = href; v.target = '_blank'; v.rel = 'noopener'; } r.append(v); info.append(r); };
   add('About', d.about); add('Role', d.role); add('Gender', d.gender);
-  add('Sub domain', site && `${site}.mycls.top`, site && `https://${site}.mycls.top`);
+  add('Date of birth', d.dob); add('Contact info', d.contact); add('Address', d.address);
+  add('HTML', site && `${site}.mycls.top`, site && `https://${site}.mycls.top`);
+  if (mine && site) {
+    const link = info.lastChild.lastChild, menu = make('div', 'x-row');
+    menu.hidden = true; menu.style.justifyContent = 'flex-start';
+    [['Visit website', link.href], ['Edit website', 'https://html.devs.surf']].forEach(([text, url]) =>
+      menu.append(btn(text, () => window.open(url, '_blank', 'noopener'))));
+    link.setAttribute('aria-haspopup', 'true');
+    link.onclick = e => { e.preventDefault(); menu.hidden = !menu.hidden; };
+    link.parentElement.append(menu);
+    document.addEventListener('click', e => { if (e.target !== link && !menu.contains(e.target)) menu.hidden = true; });
+  }
   const cover = make('div', 'x-cover');
   const setCover = url => { if (url) cover.style.background = `url("${encodeURI(url)}") center/cover`; };
   setCover(d.cover_url);
@@ -1665,8 +1674,41 @@ async function openProfile(id, fallback = {}) {
     const pen = btn('✏️ Cover', () => file.click());
     file.onchange = () => changeCover(file.files[0], setCover); cover.append(pen, file);
   }
-  body.append(pic, make('h2', '', d.name || 'Unknown'), make('p', 'x-stars', `★ ${st.count || 0} stars`), row, info);
+  const stars = make('div', 'x-starline'); stars.append(make('span', 'x-stars', `★ ${st.count || 0} stars`));
+  if (!mine) {
+    const star = btn(given.data ? '★ Star Given ✓' : '☆ Give Star', async () => {
+      star.disabled = true; currentPopupMemberId = id; await toggleStar(); openProfile(id, fallback);
+    });
+    stars.append(star);
+  } else row.append(btn('✏️ Edit info', () => editInfo(d, info, row, () => openProfile(id))));
+  body.append(pic, make('h2', '', d.name || 'Unknown'), stars, row, info);
   page.replaceChildren(top, cover, body);
+}
+function editInfo(d, info, row, done) {
+  const box = make('div', 'x-edit'), inputs = {};
+  const field = (key, label, el) => { el.value = d[key] || ''; inputs[key] = el; const l = make('label', '', label); l.append(el); box.append(l); };
+  const select = (key, label, radio) => {
+    const el = make('select'), values = [...document.querySelectorAll(`input[name="${radio}"]`)].map(x => x.value);
+    [...new Set(['', d[key] || '', ...values])].forEach(v => { const o = make('option', '', v || 'বেছে নিন'); o.value = v; el.append(o); });
+    field(key, label, el);
+  };
+  const input = type => { const el = make('input'); el.type = type; return el; };
+  field('about', 'About', make('textarea'));
+  select('role', 'Role', 'signup-role'); select('gender', 'Gender', 'signup-gender');
+  field('dob', 'Date of birth', input('date'));
+  field('contact', 'Contact info (Gmail বা নম্বর)', input('text'));
+  field('address', 'Address', input('text'));
+  const save = btn('Save', async () => {
+    save.disabled = true;
+    const data = Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim() || null]));
+    const res = await supabaseClient.from('profiles').update(data).eq('id', currentUser.id).select('id');
+    if (res.error || !res.data.length) { save.disabled = false; return alert('Save হয়নি: ' + (res.error?.message || 'update.sql রান করুন')); }
+    const auth = await supabaseClient.auth.updateUser({ data: { about: data.about, role: data.role, gender: data.gender } });
+    if (!auth.error) currentUser = auth.data.user;
+    done();
+  });
+  const actions = make('div', 'x-row'); actions.append(save, btn('Cancel', done)); box.append(actions);
+  row.remove(); info.replaceWith(box);
 }
 async function changeCover(file, show) {
   if (!file) return;
@@ -1845,5 +1887,19 @@ body.dark-mode #auth-container{--f-bg:#0b1411;--f-card:#13211c;--f-ink:#e8f5f0;-
     }
   };
 });
+</script>
+<style>
+.x-starline{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.x-starline .x-btn{background:#b7791f;padding:6px 16px}
+.x-edit{display:grid;gap:12px;margin-top:16px}.x-edit label{font-weight:600;font-size:14px}.x-edit :is(input,select,textarea){width:100%;margin:6px 0 0;box-sizing:border-box}
+</style>
+<script>
+(() => {
+  const about = document.getElementById('signup-about');
+  if (!about) return;
+  about.insertAdjacentHTML('afterend', `<p>নিচের তথ্যগুলো ঐচ্ছিক। দিলে অন্য সদস্যরা প্রোফাইলে দেখতে পাবে।</p>
+    <input type="text" id="signup-contact" placeholder="Contact info: Gmail বা নম্বর">
+    <label>Date of birth<input type="date" id="signup-dob"></label>
+    <input type="text" id="signup-address" placeholder="Address">`);
+})();
 </script>
 </body></html>
